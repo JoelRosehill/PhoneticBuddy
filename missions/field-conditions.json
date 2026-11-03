@@ -10,15 +10,14 @@
   "briefing": {
     "overview": "You are {{player_callsign}}, a patrol commander caught in the open on the Daugava east of Riga. A vehicle is burning twenty metres from your position, mortar rounds are walking toward you, and the rain is coming down hard. Your radio is at strength 2 of 5: audio stutters, static washes over words, and a transmission can lose its last syllable. This is the same net procedure you already know, under the worst conditions it will ever run in. You call CONTACT, HQ asks for a contact report, you give the enemy grid, strength and activity. HQ reads it back. You then request a fire mission on that same grid. If interference eats a word, you say SAY AGAIN instead of guessing. HQ orders an adjustment, you send direction and range, and HQ closes with SHOT and OUT. Rain, fire and explosions are atmosphere: they make hearing harder, but they never change the words you use.",
     "expect": [
-      "Rain, fire crackle and distant explosions play under the net. They are scene sound, not messages.",
+      "Rain, the burning vehicle, mortar and artillery impacts and distant automatic fire play around you. They are scene sound, not messages.",
       "Your radio is weak: strength 2 of 5, with stutter and static. A word may be clipped or lost.",
       "You transmit first with CONTACT, OVER. Keep it short; you are exposed.",
       "HQ asks for a contact report. Give where, how many, and what the enemy is doing, in that order.",
       "HQ reads the report back. Then request FIRE MISSION on the same grid, not a new one.",
       "If interference cuts a transmission, answer SAY AGAIN, OVER. Do not guess and do not reply to half a message.",
       "HQ will order ADJUST. Give direction first, then range, using digit words: LEFT TOO ZERO ZERO, ADD FIFE ZERO ZERO.",
-      "HQ finishes with SHOT, OUT. SHOT means rounds are on the way; OUT closes the net. Do not reply.",
-      "In MASTER mode the exact format is CALLSIGN + PROWORD + READBACK. A format failure restarts the mission and the debrief names the exact error."
+      "HQ finishes with SHOT, OUT. SHOT means rounds are on the way; OUT closes the net. Do not reply."
     ],
     "radioExamples": [
       {

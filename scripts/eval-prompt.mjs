@@ -51,6 +51,7 @@ const CASES = [
       {
         text: "GRID TREE FOWER FIFE SIX SEVEN AIT, OVER.",
         must: /\bGRID\b/,
+        repeat: "I SAY AGAIN GRID TREE FOWER FIFE SIX SEVEN AIT, OVER.",
       },
       {
         // The net is done: a closing acknowledgement, not a new task.
@@ -68,7 +69,7 @@ const CASES = [
       { text: "BRAVO TWO ONE, THIS IS ALPHA WUN WUN, OVER.", must: /\bMESSAGE\b/ },
       { text: "SEND, OVER.", must: /\bREAD BACK\b/ },
       {
-        text: "READ BACK, GRID FOWER TOO AIT TREE SIX TOO, TIME ZERO SIX TREE ZERO ZULU, FREQUENCY TOO SEVEN DAY-SEE-MAL FIFE, OVER.",
+        text: "BRAVO TWO ONE, THIS IS ALPHA WUN WUN, I READ BACK, MOVE TO GRID FOWER TOO AIT TREE SIX TOO, AT ZERO SIX TREE ZERO ZULU, ON FREQUENCY TOO SEVEN DAY-SEE-MAL FIFE, OVER.",
         must: /CLEAR(ED)? TO MOVE/,
         mustNot: /\bWRONG\b/,
       },
@@ -147,6 +148,16 @@ for (const c of CASES) {
       fail += 1;
       failures.push(`${c.mission} :: ${err.message}`);
       continue;
+    }
+
+    // A mission may allow one repeat request (spell-and-grid teaches it).
+    // Answer it the way the briefing does, then judge the operator's reply
+    // to the repeat instead.
+    if (line.repeat && /\bSAY AGAIN\b/.test(out.say || "")) {
+      console.log(`   you > ${text}`);
+      console.log(`   op  > ${out.say}`);
+      console.log("  (repeat requested: answering it as briefed)");
+      out = await post("/api/turn", { sessionId: s.sessionId, text: line.repeat });
     }
 
     const problems = check(out);

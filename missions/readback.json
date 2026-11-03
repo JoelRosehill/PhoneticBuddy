@@ -16,7 +16,7 @@
       "You read all three items back in one transmission, in the same order, then OVER. A partial readback is a failed readback.",
       "If you are correct: ROGER, READBACK CORRECT, CLEARED TO MOVE, OUT. Do not reply to OUT.",
       "If you are wrong: WRONG, then CORRECTION plus the correct figure. You then read the entire message back again, not just the corrected item.",
-      "ROGER means received. WILCO means I will comply. HQ issued the order, so HQ says ROGER. You are the station that will comply, so WILCO is your word when you accept an order without repeating it — but this mission requires a readback instead.",
+      "ROGER means received. WILCO means received and will comply, and only the station obeying an order says it. This order demands a READ BACK, so you answer with the readback, not WILCO.",
       "Never say OVER AND OUT. OVER hands the transmission back; OUT ends the exchange."
     ],
     "radioExamples": [
@@ -32,13 +32,13 @@
       },
       {
         "prompt": "{{player_callsign}}, THIS IS BRAVO TWO ONE, MOVE TO GRID {{dest_grid}}, AT {{move_time}}, ON FREQUENCY {{frequency}}, READ BACK, OVER.",
-        "reply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, MOVE TO GRID {{dest_grid}}, AT {{move_time}}, ON FREQUENCY {{frequency}}, OVER.",
-        "explain": "READ BACK orders you to repeat the message so HQ can check it was copied correctly. Repeat all three items in the same order: destination grid, time, frequency. Do not summarise, do not rephrase, and do not send three separate transmissions."
+        "reply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, I READ BACK, MOVE TO GRID {{dest_grid}}, AT {{move_time}}, ON FREQUENCY {{frequency}}, OVER.",
+        "explain": "READ BACK orders you to repeat the message so HQ can check your copy. Start with I READ BACK, then all three items in the order they were sent: grid, time, frequency. Do not summarise, rephrase or split it into three transmissions."
       },
       {
         "prompt": "{{player_callsign}}, THIS IS BRAVO TWO ONE, WRONG, CORRECTION, FREQUENCY {{frequency}}, READ BACK AGAIN, OVER.",
-        "reply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, CORRECTION, MOVE TO GRID {{dest_grid}}, AT {{move_time}}, ON FREQUENCY {{frequency}}, OVER.",
-        "explain": "WRONG means at least one item failed. CORRECTION introduces the correct figure. Even when only one figure was wrong, you read the whole message back again; fixing one item and stopping is another failed readback."
+        "reply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, I READ BACK, MOVE TO GRID {{dest_grid}}, AT {{move_time}}, ON FREQUENCY {{frequency}}, OVER.",
+        "explain": "WRONG means at least one item failed; CORRECTION introduces the right figure. Read the whole message back again with I READ BACK, not only the corrected item."
       },
       {
         "prompt": "{{player_callsign}}, THIS IS BRAVO TWO ONE, ROGER, READBACK CORRECT, CLEARED TO MOVE, OUT.",
@@ -71,13 +71,13 @@
         },
         {
           "radioMessage": "{{player_callsign}}, THIS IS BRAVO TWO ONE, MOVE TO GRID {{dest_grid}}, AT {{move_time}}, ON FREQUENCY {{frequency}}, READ BACK, OVER.",
-          "expectedReply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, MOVE TO GRID {{dest_grid}}, AT {{move_time}}, ON FREQUENCY {{frequency}}, OVER.",
+          "expectedReply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, I READ BACK, MOVE TO GRID {{dest_grid}}, AT {{move_time}}, ON FREQUENCY {{frequency}}, OVER.",
           "explanation": "READ BACK orders you to repeat the entire message. Copy the three items in order: destination grid, time, frequency. Say the figures exactly as HQ sent them, including the digit words and ZULU. If you lose one, ask SAY AGAIN before attempting the readback.",
           "hint": "Grid, then time, then frequency, in the same order, then OVER."
         },
         {
           "radioMessage": "{{player_callsign}}, THIS IS BRAVO TWO ONE, WRONG, CORRECTION, FREQUENCY {{frequency}}, READ BACK AGAIN, OVER.",
-          "expectedReply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, CORRECTION, MOVE TO GRID {{dest_grid}}, AT {{move_time}}, ON FREQUENCY {{frequency}}, OVER.",
+          "expectedReply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, I READ BACK, MOVE TO GRID {{dest_grid}}, AT {{move_time}}, ON FREQUENCY {{frequency}}, OVER.",
           "explanation": "WRONG means your readback failed. CORRECTION introduces the correct figure. Say CORRECTION, then read the whole message again with the fixed figure included. Do not read back only the corrected item, and do not argue about the error.",
           "hint": "CORRECTION, then all three items again from the start."
         },

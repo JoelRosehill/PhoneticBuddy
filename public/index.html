@@ -95,6 +95,18 @@
             <span class="modechip hidden" id="modeChip"></span>
             <span class="envchip hidden" id="envChip"></span>
             <span class="lat" id="latency"></span>
+            <button
+              class="logbtn"
+              id="logToggle"
+              type="button"
+              aria-pressed="false"
+              aria-controls="log"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 6h14M5 12h14M5 18h9" />
+              </svg>
+              <span data-i18n="radio.log">Log</span>
+            </button>
             <span class="netgrid" id="netGrid"></span>
           </div>
 
@@ -109,7 +121,7 @@
           <section
             class="dashboard hidden"
             id="dashboard"
-            aria-label="Mission instructions"
+            aria-label="Mission brief"
             aria-hidden="true"
           >
             <div class="dashhead">
@@ -137,12 +149,7 @@
             </div>
           </section>
 
-          <div class="now hidden" id="nowCard" aria-live="polite">
-            <p class="nowtext" id="nowText"></p>
-            <span class="nowwho" id="nowWho"></span>
-          </div>
-
-          <div class="log" id="log" role="log"></div>
+          <div class="log hidden" id="log" role="log"></div>
 
           <div class="masterpanel hidden" id="masterPanel" aria-live="assertive"></div>
 
