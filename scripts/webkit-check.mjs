@@ -7,6 +7,7 @@
  *   npx playwright install webkit
  *   node scripts/webkit-check.mjs [url] [out.png]
  */
+/* global document, window, location, CSS */
 import { webkit, devices } from "playwright";
 
 const url = process.argv[2] || "http://127.0.0.1:4321/";

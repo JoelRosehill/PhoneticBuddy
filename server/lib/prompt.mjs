@@ -10,7 +10,7 @@ let cachedPrompt = null;
 export function systemPrompt() {
   if (cachedPrompt) return cachedPrompt;
   const md = fs.readFileSync(path.join(ROOT, "prompts/radio-operator.md"), "utf8");
-  const m = md.match(/```\n([\s\S]*?)\n```/);
+  const m = md.match(/```\r?\n([\s\S]*?)\r?\n```/);
   if (!m) throw new Error("system prompt block not found in radio-operator.md");
   cachedPrompt = m[1].trim();
   return cachedPrompt;

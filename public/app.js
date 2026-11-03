@@ -1147,11 +1147,6 @@ function flattenVariables(value, prefix = "", out = []) {
   return out;
 }
 
-function voiceLabel(id) {
-  const preset = VOICE_PRESETS.find((v) => v.id === id);
-  return preset ? preset.label : humanizeKey(id);
-}
-
 function missionVoicePresets() {
   const list = state.mission?.voicePresets;
   return Array.isArray(list) && list.length ? list : VOICE_PRESETS.map((v) => v.id);

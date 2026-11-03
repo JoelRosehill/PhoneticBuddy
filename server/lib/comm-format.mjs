@@ -216,13 +216,6 @@ function hasAnyProword(tokens) {
   return PROWORD_SEQUENCES.some((seq) => containsSequence(tokens, seq));
 }
 
-function closingWord(tokens) {
-  for (let i = tokens.length - 1; i >= 0; i -= 1) {
-    if (tokens[i] === "OVER" || tokens[i] === "OUT") return tokens[i];
-  }
-  return null;
-}
-
 function quoteTokens(tokens, max = 8) {
   const shown = tokens.slice(0, max).join(" ");
   return shown || "(nothing)";

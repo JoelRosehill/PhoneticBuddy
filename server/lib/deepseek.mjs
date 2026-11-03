@@ -1,28 +1,49 @@
 const BASE = process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com";
 const MODEL = process.env.DEEPSEEK_MODEL || "deepseek-chat";
 const KEY = process.env.DEEPSEEK_API_KEY;
+const TIMEOUT_MS = Number(process.env.DEEPSEEK_TIMEOUT_MS || 20000);
 
-if (!KEY) {
-  console.error("DEEPSEEK_API_KEY missing — put it in .env");
-  process.exit(1);
-}
+export const deepseekConfigured = () => Boolean(KEY);
 
-/** Thin wrapper so other modules (scenario generation) reuse the same client. */
-export async function callDeepSeek(body) {
-  const res = await fetch(`${BASE}/chat/completions`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${KEY}`,
-    },
-    body: JSON.stringify(body),
-  });
+/** 429 and 5xx are worth one more try; anything else is our fault. */
+const retryable = (status) => status === 429 || status >= 500;
 
-  if (!res.ok) {
+/**
+ * Thin wrapper so other modules (scenario generation) reuse the same client.
+ * Every call has a deadline: a hung upstream must not hold a radio turn open.
+ */
+export async function callDeepSeek(body, { attempts = 2 } = {}) {
+  if (!KEY) throw new Error("DEEPSEEK_API_KEY is not set");
+
+  let lastError;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    let res;
+    try {
+      res = await fetch(`${BASE}/chat/completions`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${KEY}`,
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+    } catch (err) {
+      // A timed-out request would only time out again while the player waits.
+      if (err.name === "TimeoutError") {
+        throw new Error(`DeepSeek timed out after ${TIMEOUT_MS} ms`);
+      }
+      lastError = new Error(`DeepSeek unreachable: ${err.message}`);
+      continue;
+    }
+
+    if (res.ok) return res.json();
+
     const text = await res.text().catch(() => "");
-    throw new Error(`DeepSeek ${res.status}: ${text.slice(0, 300)}`);
+    lastError = new Error(`DeepSeek ${res.status}: ${text.slice(0, 300)}`);
+    if (!retryable(res.status)) break;
   }
-  return res.json();
+  throw lastError;
 }
 
 function cleanSay(raw) {
@@ -35,7 +56,7 @@ function cleanSay(raw) {
     .trim();
 }
 
-function parseOperatorJson(content) {
+export function parseOperatorJson(content) {
   const attempt = (s) => {
     try {
       return JSON.parse(s);
@@ -146,7 +167,7 @@ const SECTIONS = ["WHAT WORKED", "PROTOCOL ERRORS", "CORRECT FORM", "PRACTISE NE
  * The modal renders this as plain text, so a missing label looks like a broken
  * debrief. Fill any gap with an honest line rather than leaving a hole.
  */
-function ensureSections(text) {
+export function ensureSections(text) {
   const upper = text.toUpperCase();
   const missing = SECTIONS.filter((s) => !upper.includes(s));
   if (!missing.length) return text;

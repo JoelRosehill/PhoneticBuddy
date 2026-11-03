@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { ROOT, systemPrompt, scenarioBlock } from "./lib/prompt.mjs";
-import { operatorTurn, debrief } from "./lib/deepseek.mjs";
+import { operatorTurn, debrief, deepseekConfigured } from "./lib/deepseek.mjs";
 import { synthesize, warmCache } from "./lib/tts.mjs";
 import { transcribe, sttAvailable } from "./lib/stt.mjs";
 import {
@@ -17,18 +17,38 @@ import {
   MODES,
 } from "./lib/missions.mjs";
 import { parseCallsign, safeCallsign, DEFAULT_CALLSIGN } from "./lib/callsign.mjs";
-import { newSession, getSession, dropSession } from "./lib/sessions.mjs";
+import { newSession, getSession, dropSession, sessionCount } from "./lib/sessions.mjs";
 import { validateRadioFormat } from "./lib/comm-format.mjs";
+import { rateLimit } from "./lib/rate-limit.mjs";
+
+if (!deepseekConfigured()) {
+  console.error("DEEPSEEK_API_KEY missing — put it in .env (see .env.example)");
+  process.exit(1);
+}
 
 const PORT = Number(process.env.PORT || 4321);
+const HOST = process.env.HOST || "0.0.0.0";
 const app = express();
 
 app.disable("x-powered-by");
-app.set("trust proxy", true);
+// Caddy proxies from this machine. Trusting only loopback stops a client that
+// reaches the port directly from spoofing X-Forwarded-For past the limiter.
+app.set("trust proxy", "loopback");
+app.use((_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "same-origin");
+  res.setHeader("X-Frame-Options", "SAMEORIGIN");
+  next();
+});
 app.use(express.json({ limit: "12mb" }));
+
+// Every route that reaches DeepSeek, whisper or TTS. RATE_LIMIT_PER_MIN=0 disables.
+const limitCostly = rateLimit({ max: Number(process.env.RATE_LIMIT_PER_MIN ?? 40) });
 
 const LOG = path.join(ROOT, "logs", "sessions.jsonl");
 fs.mkdirSync(path.dirname(LOG), { recursive: true });
+const logStream = fs.createWriteStream(LOG, { flags: "a" });
+logStream.on("error", (err) => console.warn("[log] write failed:", err.message));
 
 const PUBLIC = path.join(ROOT, "public");
 
@@ -61,10 +81,7 @@ function indexHtml() {
 
 function log(entry) {
   try {
-    fs.appendFileSync(
-      LOG,
-      JSON.stringify({ at: new Date().toISOString(), ...entry }) + "\n",
-    );
+    logStream.write(JSON.stringify({ at: new Date().toISOString(), ...entry }) + "\n");
   } catch {
     /* logging must never break a transmission */
   }
@@ -466,7 +483,8 @@ app.get("/api/health", (_req, res) => {
     ok: true,
     build: VERSION,
     stt: sttAvailable(),
-    deepseek: Boolean(process.env.DEEPSEEK_API_KEY),
+    deepseek: deepseekConfigured(),
+    sessions: sessionCount(),
     model: process.env.DEEPSEEK_MODEL || "deepseek-chat",
     voice: process.env.OPERATOR_VOICE || "en-US-GuyNeural",
     host: process.env.PUBLIC_HOST || null,
@@ -486,26 +504,8 @@ app.get("/api/missions/:id", (req, res) => {
   res.json(publicMission(mission, safeCallsign(req.query.callsign)));
 });
 
-/** Contract: POST /api/session/start */
-app.post("/api/session/start", async (req, res) => {
-  const body = req.body || {};
-  const mission = findMission(body.missionId);
-  if (!mission) return res.status(404).json({ error: "mission not found" });
-
-  const prepared = await prepareSession(mission, {
-    mode: body.mode || "standard",
-    voicePreset: body.voicePreset,
-    callsign: body.callsign,
-  });
-  if (prepared.status !== 200) {
-    return res.status(prepared.status).json(prepared.body);
-  }
-  res.json(sessionBody(prepared));
-});
-
-/** Contract: POST /api/session/:id/turn */
-app.post("/api/session/:id/turn", async (req, res) => {
-  const session = getSession(req.params.id);
+/** Shared body of both turn routes: transcribe if needed, then run the turn. */
+async function respondTurn(session, req, res) {
   if (!session) return res.status(404).json({ error: "session expired, start again" });
 
   const input = await readPlayerText(req.body || {});
@@ -526,7 +526,33 @@ app.post("/api/session/:id/turn", async (req, res) => {
       ...(err.detail ? { detail: err.detail } : {}),
     });
   }
+}
+
+app.use(["/api/session", "/api/turn", "/api/debrief", "/api/reset"], (req, res, next) =>
+  req.method === "POST" ? limitCostly(req, res, next) : next(),
+);
+
+/** Contract: POST /api/session/start */
+app.post("/api/session/start", async (req, res) => {
+  const body = req.body || {};
+  const mission = findMission(body.missionId);
+  if (!mission) return res.status(404).json({ error: "mission not found" });
+
+  const prepared = await prepareSession(mission, {
+    mode: body.mode || "standard",
+    voicePreset: body.voicePreset,
+    callsign: body.callsign,
+  });
+  if (prepared.status !== 200) {
+    return res.status(prepared.status).json(prepared.body);
+  }
+  res.json(sessionBody(prepared));
 });
+
+/** Contract: POST /api/session/:id/turn */
+app.post("/api/session/:id/turn", (req, res) =>
+  respondTurn(getSession(req.params.id), req, res),
+);
 
 /** Contract: POST /api/session/:id/restart */
 app.post("/api/session/:id/restart", async (req, res) => {
@@ -573,29 +599,9 @@ app.post("/api/session", async (req, res) => {
   res.json(sessionBody(prepared));
 });
 
-app.post("/api/turn", async (req, res) => {
-  const session = getSession(req.body?.sessionId);
-  if (!session) return res.status(404).json({ error: "session expired, start again" });
-
-  const input = await readPlayerText(req.body || {});
-  if (!input.ok) return res.status(input.status).json(input.body);
-
-  applyVoicePreset(session, req.body?.voicePreset);
-
-  try {
-    const body = await handleTurn(session, input.text, {
-      dashboardOpen: req.body?.dashboardOpen === true,
-      sttMs: input.sttMs,
-    });
-    res.json(body);
-  } catch (err) {
-    log({ event: "turn_error", sessionId: session.id, message: err.message });
-    res.status(err.status || 502).json({
-      error: err.message || "operator did not answer",
-      ...(err.detail ? { detail: err.detail } : {}),
-    });
-  }
-});
+app.post("/api/turn", (req, res) =>
+  respondTurn(getSession(req.body?.sessionId), req, res),
+);
 
 function formatDebrief(payload) {
   return [
@@ -686,9 +692,39 @@ app.use((req, res) => {
   res.type("html").send(indexHtml());
 });
 
-app.listen(PORT, "0.0.0.0", () => {
-  console.log(`PhoneticBuddy on http://0.0.0.0:${PORT}`);
+// Anything thrown past a route (bad JSON, an unexpected bug) still answers in
+// JSON, so the radio UI shows an error instead of choking on an HTML page.
+app.use((err, req, res, _next) => {
+  const status = err.status || err.statusCode || 500;
+  if (status >= 500) {
+    log({ event: "server_error", path: req.path, message: err.message });
+    console.error("[server]", req.method, req.path, err);
+  }
+  res.status(status).json({
+    error: status >= 500 ? "internal error" : err.expose ? err.message : "bad request",
+  });
+});
+
+const server = app.listen(PORT, HOST, () => {
+  console.log(`PhoneticBuddy on http://${HOST}:${PORT}`);
   console.log(`  stt: ${sttAvailable() ? "ready" : "missing binary or model"}`);
   console.log(`  host: ${process.env.PUBLIC_HOST || "(direct)"}`);
-  warmCache().then(() => console.log("  tts cache warm"));
+  warmCache()
+    .then(() => console.log("  tts cache warm"))
+    .catch((err) => console.warn("  tts warm failed:", err.message));
 });
+
+server.on("error", (err) => {
+  console.error(
+    err.code === "EADDRINUSE" ? `Port ${PORT} is already in use.` : err.message,
+  );
+  process.exit(1);
+});
+
+function shutdown(signal) {
+  console.log(`${signal}: closing`);
+  server.close(() => logStream.end(() => process.exit(0)));
+  setTimeout(() => process.exit(0), 5000).unref();
+}
+process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("SIGTERM", () => shutdown("SIGTERM"));
