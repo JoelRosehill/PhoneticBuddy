@@ -1,0 +1,257 @@
+{
+  "id": "readback",
+  "order": 3,
+  "category": "starter",
+  "title": "Readback & Message Handling",
+  "summary": "Copy a move order, then send the whole thing back before you are cleared to move.",
+  "teaches": ["MESSAGE and SEND", "Readback", "ROGER vs WILCO"],
+  "difficulty": "operator",
+
+  "briefing": {
+    "overview": "You are {{player_callsign}}, holding the eastern pasture outside Riga. Headquarters has a move order for you, and it will not release you until you have read the whole thing back correctly. The exchange has a fixed shape: you check in, HQ announces MESSAGE, you answer SEND, HQ sends one burst containing a destination grid, a time and a frequency, then says READ BACK. You repeat all three items in one transmission. If you are correct, HQ clears you to move and closes with OUT. If you are wrong, HQ says WRONG, gives you CORRECTION and the right figure, and you read the whole message back again. Nothing moves until the readback is accepted.",
+    "expect": [
+      "You check in first. HQ answers with MESSAGE, OVER. That means traffic is waiting, but the order has not been sent yet.",
+      "You answer SEND, OVER. Only then does HQ transmit the order.",
+      "The order is one burst with three items: destination grid, time of move, and new frequency. It ends with READ BACK, OVER.",
+      "You read all three items back in one transmission, in the same order, then OVER. A partial readback is a failed readback.",
+      "If you are correct: ROGER, READBACK CORRECT, CLEARED TO MOVE, OUT. Do not reply to OUT.",
+      "If you are wrong: WRONG, then CORRECTION plus the correct figure. You then read the entire message back again, not just the corrected item.",
+      "ROGER means received. WILCO means I will comply. HQ issued the order, so HQ says ROGER. You are the station that will comply, so WILCO is your word when you accept an order without repeating it — but this mission requires a readback instead.",
+      "Never say OVER AND OUT. OVER hands the transmission back; OUT ends the exchange."
+    ],
+    "radioExamples": [
+      {
+        "prompt": "The net is silent. You are the calling station and transmit first.",
+        "reply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, OVER.",
+        "explain": "Name the station you want, then THIS IS, then your own callsign. OVER ends the transmission and expects a reply. A simple check-in is enough to start the exchange."
+      },
+      {
+        "prompt": "{{player_callsign}}, THIS IS BRAVO TWO ONE, MESSAGE, OVER.",
+        "reply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, SEND, OVER.",
+        "explain": "MESSAGE announces that traffic is waiting; it is not the message itself. SEND tells HQ you are ready to copy. Do not guess the order and do not ask what it is: SEND is the correct answer."
+      },
+      {
+        "prompt": "{{player_callsign}}, THIS IS BRAVO TWO ONE, MOVE TO GRID {{dest_grid}}, AT {{move_time}}, ON FREQUENCY {{frequency}}, READ BACK, OVER.",
+        "reply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, MOVE TO GRID {{dest_grid}}, AT {{move_time}}, ON FREQUENCY {{frequency}}, OVER.",
+        "explain": "READ BACK orders you to repeat the message so HQ can check it was copied correctly. Repeat all three items in the same order: destination grid, time, frequency. Do not summarise, do not rephrase, and do not send three separate transmissions."
+      },
+      {
+        "prompt": "{{player_callsign}}, THIS IS BRAVO TWO ONE, WRONG, CORRECTION, FREQUENCY {{frequency}}, READ BACK AGAIN, OVER.",
+        "reply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, CORRECTION, MOVE TO GRID {{dest_grid}}, AT {{move_time}}, ON FREQUENCY {{frequency}}, OVER.",
+        "explain": "WRONG means at least one item failed. CORRECTION introduces the correct figure. Even when only one figure was wrong, you read the whole message back again; fixing one item and stopping is another failed readback."
+      },
+      {
+        "prompt": "{{player_callsign}}, THIS IS BRAVO TWO ONE, ROGER, READBACK CORRECT, CLEARED TO MOVE, OUT.",
+        "reply": "No reply. The net is closed.",
+        "explain": "ROGER, READBACK CORRECT, CLEARED TO MOVE means HQ accepted your readback and you may move. OUT ends the exchange. Do not answer it, and never say OVER AND OUT."
+      }
+    ]
+  },
+
+  "modes": {
+    "standard": {
+      "enabled": true,
+      "label": "STANDARD",
+      "description": "Full net procedure with a live operator. No step-by-step coaching; hints are available in the side panel."
+    },
+    "tutorial": {
+      "enabled": true,
+      "steps": [
+        {
+          "radioMessage": "The net is silent. You are the calling station and transmit first.",
+          "expectedReply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, OVER.",
+          "explanation": "Open the net by naming the station you want, then THIS IS, then your own callsign. OVER hands the transmission to HQ. You are checking in, not yet asking for the order.",
+          "hint": "Called station, THIS IS, your callsign, OVER."
+        },
+        {
+          "radioMessage": "{{player_callsign}}, THIS IS BRAVO TWO ONE, MESSAGE, OVER.",
+          "expectedReply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, SEND, OVER.",
+          "explanation": "MESSAGE means HQ has traffic for you but has not sent it. SEND means you are ready to copy. The order comes only after you say SEND, so do not try to answer the message yet.",
+          "hint": "One word does the job: SEND, then OVER."
+        },
+        {
+          "radioMessage": "{{player_callsign}}, THIS IS BRAVO TWO ONE, MOVE TO GRID {{dest_grid}}, AT {{move_time}}, ON FREQUENCY {{frequency}}, READ BACK, OVER.",
+          "expectedReply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, MOVE TO GRID {{dest_grid}}, AT {{move_time}}, ON FREQUENCY {{frequency}}, OVER.",
+          "explanation": "READ BACK orders you to repeat the entire message. Copy the three items in order: destination grid, time, frequency. Say the figures exactly as HQ sent them, including the digit words and ZULU. If you lose one, ask SAY AGAIN before attempting the readback.",
+          "hint": "Grid, then time, then frequency, in the same order, then OVER."
+        },
+        {
+          "radioMessage": "{{player_callsign}}, THIS IS BRAVO TWO ONE, WRONG, CORRECTION, FREQUENCY {{frequency}}, READ BACK AGAIN, OVER.",
+          "expectedReply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, CORRECTION, MOVE TO GRID {{dest_grid}}, AT {{move_time}}, ON FREQUENCY {{frequency}}, OVER.",
+          "explanation": "WRONG means your readback failed. CORRECTION introduces the correct figure. Say CORRECTION, then read the whole message again with the fixed figure included. Do not read back only the corrected item, and do not argue about the error.",
+          "hint": "CORRECTION, then all three items again from the start."
+        },
+        {
+          "radioMessage": "{{player_callsign}}, THIS IS BRAVO TWO ONE, ROGER, READBACK CORRECT, CLEARED TO MOVE, OUT.",
+          "expectedReply": "No reply. OUT closes the net.",
+          "explanation": "Your readback was accepted, so you are cleared to move. OUT closes the exchange. A reply would reopen the net, and OVER AND OUT is never correct.",
+          "hint": "Stay off the microphone after OUT."
+        }
+      ]
+    },
+    "master": {
+      "enabled": true,
+      "strictFormat": "CALLSIGN + PROWORD + READBACK",
+      "restartOnFailure": true
+    }
+  },
+
+  "variables": {
+    "player_callsign": {
+      "source": "player",
+      "description": "Your own callsign, already converted from letters to NATO words."
+    },
+    "dest_grid": {
+      "source": "variant",
+      "description": "Destination grid for the move, six digit words."
+    },
+    "move_time": {
+      "source": "variant",
+      "description": "Time of move, four digit words then ZULU."
+    },
+    "frequency": {
+      "source": "variant",
+      "description": "New working frequency, in the form TOO SEVEN DAY-SEE-MAL FIFE."
+    },
+    "friendly_callsign": {
+      "source": "variant",
+      "description": "Another patrol moving on the same axis. Background detail only; it is not part of the readback."
+    },
+    "time": {
+      "source": "variant",
+      "description": "Time on the net, four digit words then ZULU."
+    },
+    "weather": {
+      "source": "fixed",
+      "description": "Clear weather for this starter mission. No hazard effects are active."
+    },
+    "your_grid": {
+      "source": "fixed",
+      "description": "Your current position grid, held by HQ from the last check-in."
+    }
+  },
+
+  "missionPlan": [
+    {
+      "id": "check-in",
+      "instruction": "Check in with BRAVO TWO ONE, THIS IS, your callsign, OVER.",
+      "checkpoint": false
+    },
+    {
+      "id": "copy-message",
+      "instruction": "Answer MESSAGE with SEND and copy the three items: grid, time, frequency.",
+      "checkpoint": true
+    },
+    {
+      "id": "readback",
+      "instruction": "Read the whole message back in one transmission, in the order it was sent.",
+      "checkpoint": true
+    },
+    {
+      "id": "accept-correction",
+      "instruction": "If HQ says WRONG, take CORRECTION and read the entire message back again.",
+      "checkpoint": true
+    },
+    {
+      "id": "close-net",
+      "instruction": "Hear CLEARED TO MOVE, OUT and stay off the microphone.",
+      "checkpoint": true
+    }
+  ],
+
+  "environment": {
+    "weather": "clear",
+    "hazards": [],
+    "radio": {
+      "strength": 5,
+      "stutter": false,
+      "static": false
+    }
+  },
+
+  "voicePresets": ["calm-male", "tense-female", "field-radio", "drill-instructor"],
+
+  "map": { "lat": 56.9820, "lng": 24.1590 },
+
+  "base": {
+    "net": { "name": "BRAVO COMPANY COMMAND NET", "channel": "CHARLIE TWO" },
+    "stations": {
+      "player": { "callsign": "ALPHA WUN WUN", "role": "patrol commander" },
+      "ai": {
+        "callsign": "BRAVO TWO ONE",
+        "role": "company headquarters duty operator",
+        "voice": "en-US-GuyNeural",
+        "personality": "brisk and procedural. Has no patience for a partial readback."
+      }
+    },
+    "strictness": "OPERATOR",
+    "terrain": "open pasture east of Riga",
+    "brief": "Headquarters has traffic for you. A move order is coming with three things you must not lose: a grid, a time and a frequency. You are holding the eastern pasture outside Riga. You are not cleared to move until the whole message comes back correctly.",
+    "example_opening": "BRAVO TWO ONE, THIS IS {{player_callsign}}, OVER.",
+    "opening": "After the player checks in, your first transmission announces traffic: '{{player_callsign}}, THIS IS BRAVO TWO ONE, MESSAGE, OVER.' Then wait. Only after the player says SEND do you transmit the full move order in one burst: destination grid, time, frequency, then READ BACK, OVER. Never transmit the order before the player says SEND. If the readback repeats all three figures correctly, clear the patrol in that same transmission: 'ROGER, READBACK CORRECT, CLEARED TO MOVE, OUT.' If it is wrong or incomplete, say WRONG, then CORRECTION and the correct figure, and demand a fresh full readback. You issue the order, so you acknowledge with ROGER — never WILCO.",
+    "objectives": [
+      "Check in, then answer the MESSAGE call with SEND",
+      "Copy three items: grid, time, frequency",
+      "Read the whole message back in one transmission",
+      "Distinguish ROGER from WILCO",
+      "Accept WRONG and CORRECTION and give a fresh readback",
+      "Close the net with OUT"
+    ],
+    "completion_criteria": [
+      "the player answered your MESSAGE call with SEND",
+      "the player read back the grid, the time and the frequency correctly",
+      "you cleared the patrol to move and closed with OUT"
+    ],
+    "common_errors": [
+      "Acknowledging with ROGER instead of reading back",
+      "Reading back only the grid and forgetting time and frequency",
+      "Using WILCO when only receipt was meant",
+      "Saying OVER AND OUT",
+      "Repeating the message in three separate transmissions"
+    ],
+    "ground_truth_template": [
+      "the move order destination is GRID {{dest_grid}}",
+      "time of move is {{move_time}}",
+      "the new frequency is {{frequency}}",
+      "company is consolidating on the eastern pasture",
+      "one other patrol, callsign {{friendly_callsign}}, is moving on the same axis",
+      "the patrol is not cleared to move until the full readback is accepted",
+      "a complete and correct readback is accepted immediately, and the patrol is cleared to move in the same transmission",
+      "HQ issued the order, so HQ acknowledges with ROGER and never with WILCO"
+    ],
+    "player_intel_template": {
+      "your_position_grid": "TREE FOWER FIFE SIX SEVEN AIT",
+      "note": "Copy all three items, then read back the whole message in one transmission."
+    },
+    "fixed_details": {
+      "your_grid": "TREE FOWER FIFE SIX SEVEN AIT",
+      "weather": "clear, first light"
+    }
+  },
+
+  "variants": {
+    "drill": {
+      "label": "DRILL",
+      "tagline": "Identical every run. Learn the shape of the exchange.",
+      "details": {
+        "dest_grid": "FOWER TOO AIT TREE SIX TOO",
+        "move_time": "ZERO SIX TREE ZERO ZULU",
+        "frequency": "TOO SEVEN DAY-SEE-MAL FIFE",
+        "friendly_callsign": "ALPHA TOO ONE",
+        "time": "ZERO FIFE WUN FIFE ZULU",
+        "weather": "clear, first light"
+      }
+    },
+    "live": {
+      "label": "LIVE",
+      "tagline": "Same net, new order every run. Learn to copy it first time.",
+      "fields": {
+        "dest_grid": "grid",
+        "move_time": "time",
+        "frequency": "frequency",
+        "friendly_callsign": "callsign",
+        "time": "time"
+      }
+    }
+  }
+}

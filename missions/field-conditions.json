@@ -1,0 +1,292 @@
+{
+  "id": "field-conditions",
+  "order": 101,
+  "category": "advanced",
+  "title": "Field Conditions & Fire Mission",
+  "summary": "Send a contact report and call fire down while rain, fire and a failing radio cut you off.",
+  "teaches": ["Contact reports", "Fire missions", "SAY AGAIN under interference"],
+  "difficulty": "veteran",
+
+  "briefing": {
+    "overview": "You are {{player_callsign}}, a patrol commander caught in the open on the Daugava east of Riga. A vehicle is burning twenty metres from your position, mortar rounds are walking toward you, and the rain is coming down hard. Your radio is at strength 2 of 5: audio stutters, static washes over words, and a transmission can lose its last syllable. This is the same net procedure you already know, under the worst conditions it will ever run in. You call CONTACT, HQ asks for a contact report, you give the enemy grid, strength and activity. HQ reads it back. You then request a fire mission on that same grid. If interference eats a word, you say SAY AGAIN instead of guessing. HQ orders an adjustment, you send direction and range, and HQ closes with SHOT and OUT. Rain, fire and explosions are atmosphere: they make hearing harder, but they never change the words you use.",
+    "expect": [
+      "Rain, fire crackle and distant explosions play under the net. They are scene sound, not messages.",
+      "Your radio is weak: strength 2 of 5, with stutter and static. A word may be clipped or lost.",
+      "You transmit first with CONTACT, OVER. Keep it short; you are exposed.",
+      "HQ asks for a contact report. Give where, how many, and what the enemy is doing, in that order.",
+      "HQ reads the report back. Then request FIRE MISSION on the same grid, not a new one.",
+      "If interference cuts a transmission, answer SAY AGAIN, OVER. Do not guess and do not reply to half a message.",
+      "HQ will order ADJUST. Give direction first, then range, using digit words: LEFT TOO ZERO ZERO, ADD FIFE ZERO ZERO.",
+      "HQ finishes with SHOT, OUT. SHOT means rounds are on the way; OUT closes the net. Do not reply.",
+      "In MASTER mode the exact format is CALLSIGN + PROWORD + READBACK. A format failure restarts the mission and the debrief names the exact error."
+    ],
+    "radioExamples": [
+      {
+        "prompt": "Contact. The net is silent and you are the station in trouble.",
+        "reply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, CONTACT, OVER.",
+        "explain": "CONTACT warns every station on the net that you are in action. Name HQ, say THIS IS, give your callsign, then CONTACT and OVER. Do not explain the situation yet; HQ will ask for the report."
+      },
+      {
+        "prompt": "{{player_callsign}}, THIS IS BRAVO TWO ONE, SEND CONTACT REPORT, OVER.",
+        "reply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, CONTACT REPORT, ENEMY GRID {{contact_grid}}, STRENGTH {{enemy_strength}}, INFANTRY IN THE OPEN, OVER.",
+        "explain": "A contact report answers three questions in a fixed order: where, how many, doing what. The grid is spoken digit by digit. Even through static, keep the order: grid, strength, activity. HQ is writing it down as you speak."
+      },
+      {
+        "prompt": "{{player_callsign}}, THIS IS BRAVO TWO ONE, ROGER, ENEMY GRID {{contact_grid}}, STRENGTH {{enemy_strength}}, OVER.",
+        "reply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, REQUEST FIRE MISSION, GRID {{contact_grid}}, OVER.",
+        "explain": "HQ read the report back, so the target is confirmed. Request the fire mission on that same grid. Do not invent a new grid and do not repeat the whole contact report: REQUEST FIRE MISSION plus the grid is enough."
+      },
+      {
+        "prompt": "{{player_callsign}}, THIS IS BRAVO TWO ONE, FIRE MISSION, GRID {{contact_grid}}, ADJ— (the last word is lost in static)",
+        "reply": "SAY AGAIN, OVER.",
+        "explain": "You did not hear the end of the transmission, so you must not guess. SAY AGAIN, OVER asks HQ to repeat the whole transmission. It is routine radio procedure, not an apology, and it needs no explanation."
+      },
+      {
+        "prompt": "{{player_callsign}}, THIS IS BRAVO TWO ONE, I SAY AGAIN, FIRE MISSION, GRID {{contact_grid}}, ADJUST, OVER.",
+        "reply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, ADJUST, {{adjust_direction}}, {{adjust_range}}, OVER.",
+        "explain": "ADJUST means correct the fall of shot. Give direction first (LEFT or RIGHT), then range (ADD or DROP), each distance as digit words. Say the correction once, clearly, then OVER. HQ will read it back."
+      },
+      {
+        "prompt": "{{player_callsign}}, THIS IS BRAVO TWO ONE, ROGER, ADJUST {{adjust_direction}}, {{adjust_range}}, SHOT, OUT.",
+        "reply": "No reply. SHOT means rounds are on the way and OUT closes the net.",
+        "explain": "SHOT reports that the rounds have been fired. OUT ends the exchange. Do not acknowledge it, and never say OVER AND OUT."
+      }
+    ]
+  },
+
+  "modes": {
+    "standard": {
+      "enabled": true,
+      "label": "STANDARD",
+      "description": "Full net procedure with rain, fire, explosions, weak signal, stutter and static. Hazards are atmosphere only; procedure is unchanged."
+    },
+    "tutorial": {
+      "enabled": true,
+      "steps": [
+        {
+          "radioMessage": "Contact. Rain hammers the ground, a vehicle burns nearby, and the net is silent. You transmit first.",
+          "expectedReply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, CONTACT, OVER.",
+          "explanation": "CONTACT is the shortest warning that you are in action. Name the station you want, say THIS IS, give your callsign, then CONTACT and OVER. Keep it short: you are exposed and the radio is weak.",
+          "hint": "Called station, THIS IS, your callsign, CONTACT, OVER."
+        },
+        {
+          "radioMessage": "{{player_callsign}}, THIS IS BRAVO TWO ONE, SEND CONTACT REPORT, OVER. (static hisses over the first word)",
+          "expectedReply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, CONTACT REPORT, ENEMY GRID {{contact_grid}}, STRENGTH {{enemy_strength}}, INFANTRY IN THE OPEN, OVER.",
+          "explanation": "A contact report is always where, how many, doing what. Send the enemy grid first, digit by digit; then strength; then a short activity. Do not reorder the items because of the interference, and do not add commentary.",
+          "hint": "ENEMY GRID, then STRENGTH, then what they are doing."
+        },
+        {
+          "radioMessage": "{{player_callsign}}, THIS IS BRAVO TWO ONE, ROGER, ENEMY GRID {{contact_grid}}, STRENGTH {{enemy_strength}}, OVER.",
+          "expectedReply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, REQUEST FIRE MISSION, GRID {{contact_grid}}, OVER.",
+          "explanation": "HQ has read your report back correctly, so it holds the target. Request the fire mission on that same grid. A new grid would send rounds to the wrong place.",
+          "hint": "REQUEST FIRE MISSION, then the grid HQ just read back."
+        },
+        {
+          "radioMessage": "{{player_callsign}}, THIS IS BRAVO TWO ONE, FIRE MISSION, GRID {{contact_grid}}, ADJ— (static swallows the last word)",
+          "expectedReply": "SAY AGAIN, OVER.",
+          "explanation": "The transmission was cut before it finished, so you do not know the order. Do not guess and do not answer the part you heard. SAY AGAIN, OVER asks for the whole transmission again; it is normal procedure, not a failure.",
+          "hint": "Three words only: SAY AGAIN, OVER."
+        },
+        {
+          "radioMessage": "{{player_callsign}}, THIS IS BRAVO TWO ONE, I SAY AGAIN, FIRE MISSION, GRID {{contact_grid}}, ADJUST, OVER.",
+          "expectedReply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, ADJUST, {{adjust_direction}}, {{adjust_range}}, OVER.",
+          "explanation": "ADJUST orders you to correct the fall of shot. Direction comes before range: LEFT or RIGHT, then ADD or DROP, then the distance as digit words. Keep the correction in one transmission and finish with OVER.",
+          "hint": "Direction first, then range, then the distance in digit words."
+        },
+        {
+          "radioMessage": "{{player_callsign}}, THIS IS BRAVO TWO ONE, ROGER, ADJUST {{adjust_direction}}, {{adjust_range}}, SHOT, OUT.",
+          "expectedReply": "No reply. SHOT means rounds are on the way; OUT closes the net.",
+          "explanation": "SHOT reports that the rounds have been fired. OUT ends the exchange. A reply would reopen a closed net, and OVER AND OUT is never used.",
+          "hint": "Stay off the microphone after OUT."
+        }
+      ]
+    },
+    "master": {
+      "enabled": true,
+      "strictFormat": "CALLSIGN + PROWORD + READBACK",
+      "restartOnFailure": true
+    }
+  },
+
+  "variables": {
+    "player_callsign": {
+      "source": "player",
+      "description": "Your own callsign, already converted from letters to NATO words."
+    },
+    "hq_callsign": {
+      "source": "fixed",
+      "value": "BRAVO TWO ONE",
+      "description": "Company HQ duty operator, the station controlling the fire mission."
+    },
+    "contact_grid": {
+      "source": "variant",
+      "description": "Enemy position reported in the contact report, six digit words. The fire mission must use this same grid."
+    },
+    "enemy_strength": {
+      "source": "variant",
+      "description": "Enemy strength as a single digit word, for example TREE."
+    },
+    "patrol_grid": {
+      "source": "variant",
+      "description": "Your own position, six digit words. Used for orientation and mentioned in your packet."
+    },
+    "adjust_direction": {
+      "source": "fixed",
+      "description": "Left or right correction ordered by HQ, for example LEFT TOO ZERO ZERO."
+    },
+    "adjust_range": {
+      "source": "fixed",
+      "description": "Range correction ordered by HQ, for example ADD FIFE ZERO ZERO."
+    },
+    "time": {
+      "source": "variant",
+      "description": "Time on the net, four digit words then ZULU."
+    },
+    "weather": {
+      "source": "fixed",
+      "description": "Steady rain and low cloud. This mission always runs in rain."
+    },
+    "hq_grid": {
+      "source": "fixed",
+      "description": "Company HQ's own grid. Only revealed if the player asks correctly."
+    }
+  },
+
+  "missionPlan": [
+    {
+      "id": "open-contact",
+      "instruction": "Open the net with CONTACT, OVER. Keep the transmission short.",
+      "checkpoint": false
+    },
+    {
+      "id": "contact-report",
+      "instruction": "Send the contact report: enemy grid, strength, activity, in that order.",
+      "checkpoint": true
+    },
+    {
+      "id": "request-fire",
+      "instruction": "Request a fire mission on the confirmed enemy grid.",
+      "checkpoint": true
+    },
+    {
+      "id": "handle-interference",
+      "instruction": "If a transmission is cut, answer SAY AGAIN, OVER rather than guessing.",
+      "checkpoint": true
+    },
+    {
+      "id": "adjust-fire",
+      "instruction": "Send the adjustment: direction first, then range, in digit words.",
+      "checkpoint": true
+    },
+    {
+      "id": "close-net",
+      "instruction": "Hear SHOT, OUT and stay off the microphone.",
+      "checkpoint": true
+    }
+  ],
+
+  "environment": {
+    "weather": "rain",
+    "hazards": ["fire", "bombs"],
+    "radio": {
+      "strength": 2,
+      "stutter": true,
+      "static": true
+    }
+  },
+
+  "voicePresets": ["calm-male", "tense-female", "field-radio", "drill-instructor"],
+
+  "map": { "lat": 56.4972, "lng": 25.8570 },
+
+  "base": {
+    "net": { "name": "BRAVO COMPANY COMMAND NET", "channel": "CHARLIE TWO" },
+    "stations": {
+      "player": { "callsign": "ALPHA WUN WUN", "role": "patrol commander" },
+      "ai": {
+        "callsign": "BRAVO TWO ONE",
+        "role": "company headquarters fire support operator",
+        "voice": "en-US-GuyNeural",
+        "personality": "calm and clipped under pressure. Repeats a transmission once, word for word, when asked, and never fills silence with chat."
+      }
+    },
+    "strictness": "VETERAN",
+    "terrain": "open approach on the Daugava east of Riga, burning vehicle for cover",
+    "brief": "You are {{player_callsign}}, caught in the open on the Daugava east of Riga. A vehicle is burning beside you, mortar rounds are landing close, and the rain is heavy. Your radio is weak and the signal keeps breaking. Send a contact report, then call fire down on the enemy position before they close on you.",
+    "example_opening": "BRAVO TWO ONE, THIS IS {{player_callsign}}, CONTACT, OVER.",
+    "opening": "Player transmits first. If the player stays silent for one turn, transmit once through the interference: '{{player_callsign}}, THIS IS BRAVO TWO ONE, REPORT YOUR SITUATION, OVER.' and wait. When the player sends CONTACT, ask for the contact report: '{{player_callsign}}, THIS IS BRAVO TWO ONE, SEND CONTACT REPORT, OVER.' When the player gives the enemy grid and strength, YOU read the report back in the same transmission with ROGER and OVER. Only then does the player request the fire mission. Acknowledge with 'ROGER, FIRE MISSION, GRID {{contact_grid}}, ADJUST, OVER.' When the player sends the adjustment, read it back and close in that same transmission: 'ROGER, ADJUST {{adjust_direction}}, {{adjust_range}}, SHOT, OUT.' If the player asks SAY AGAIN, repeat the whole previous transmission once, word for word, adding I SAY AGAIN at the start. You are the station receiving the report, so YOU read figures back; never ask the player to read back its own position. Never say OVER AND OUT.",
+    "objectives": [
+      "Open the net with CONTACT and keep the first transmission short",
+      "Send a contact report in the order grid, strength, activity",
+      "Request the fire mission on the same confirmed grid",
+      "Ask SAY AGAIN when interference cuts a transmission",
+      "Send the adjustment with direction before range",
+      "Close with OUT and never OVER AND OUT"
+    ],
+    "completion_criteria": [
+      "the player opened with CONTACT",
+      "the player sent a contact report with the enemy grid and strength in the correct order",
+      "the player requested a fire mission on the confirmed grid",
+      "the player asked SAY AGAIN when a transmission was cut",
+      "the player sent the adjustment with direction and range",
+      "you closed the net with SHOT, OUT"
+    ],
+    "common_errors": [
+      "Guessing the missing word instead of saying SAY AGAIN",
+      "Requesting the fire mission on a new grid",
+      "Sending strength before the grid in the contact report",
+      "Putting range before direction in the adjustment",
+      "Writing digits as numerals instead of digit words",
+      "Saying OVER AND OUT",
+      "Trying to acknowledge OUT"
+    ],
+    "ground_truth_template": [
+      "enemy infantry is at GRID {{contact_grid}}, strength {{enemy_strength}}, in the open",
+      "the patrol is at GRID {{patrol_grid}}",
+      "company HQ is at GRID {{hq_grid}}",
+      "a fire mission is available on GRID {{contact_grid}} and on no other grid",
+      "the ordered adjustment is {{adjust_direction}} then {{adjust_range}}",
+      "weather is {{weather}}; fire is burning beside the patrol and mortar rounds are landing",
+      "radio strength is 2 of 5, with stutter and static; a transmission may lose its last word",
+      "if the player asks SAY AGAIN, repeat the previous transmission once, word for word",
+      "HQ reads the contact report and adjustment back; the player never reads back its own position",
+      "HQ closes the net with SHOT, OUT when the fire mission is cleared"
+    ],
+    "player_intel_template": {
+      "your_position_grid": "{{patrol_grid}}",
+      "enemy_position_grid": "{{contact_grid}}",
+      "enemy_strength": "{{enemy_strength}}",
+      "radio_note": "Signal strength 2 of 5. Expect stutters and static. If a word is lost, say SAY AGAIN.",
+      "note": "Contact report order is grid, strength, activity. Fire mission uses the same grid. Adjustment is direction first, then range."
+    },
+    "fixed_details": {
+      "hq_grid": "TREE FOWER FIFE SIX SEVEN AIT",
+      "adjust_direction": "LEFT TOO ZERO ZERO",
+      "adjust_range": "ADD FIFE ZERO ZERO",
+      "weather": "steady rain, low cloud"
+    }
+  },
+
+  "variants": {
+    "drill": {
+      "label": "DRILL",
+      "tagline": "Identical every run. Learn to hold the procedure together under fire.",
+      "details": {
+        "contact_grid": "FOWER TOO AIT TREE SIX TOO",
+        "enemy_strength": "TREE",
+        "patrol_grid": "SIX SEVEN TOO WUN FIFE FOWER",
+        "time": "ZERO TREE TOO ZERO ZULU"
+      }
+    },
+    "live": {
+      "label": "LIVE",
+      "tagline": "Same emergency, new grid every run. Learn to copy through the noise.",
+      "fields": {
+        "contact_grid": "grid",
+        "enemy_strength": "digit",
+        "patrol_grid": "grid",
+        "time": "time"
+      }
+    }
+  }
+}

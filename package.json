@@ -1,0 +1,20 @@
+{
+  "name": "phoneticbuddy",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "NATO voice-procedure radio trainer with an AI operator on the other end",
+  "scripts": {
+    "start": "node --env-file=.env server/index.mjs",
+    "dev": "node --env-file=.env --watch server/index.mjs",
+    "eval": "node --env-file=.env scripts/eval-prompt.mjs",
+    "geo": "node scripts/build-geo.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "msedge-tts": "^2.1.1"
+  }
+}

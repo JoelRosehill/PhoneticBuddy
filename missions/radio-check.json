@@ -1,0 +1,260 @@
+{
+  "id": "radio-check",
+  "order": 1,
+  "category": "starter",
+  "title": "Radio Check & Authentication",
+  "summary": "Open the net, report your signal, and prove you are who you say you are.",
+  "teaches": ["Net opening", "Signal report", "Authentication"],
+  "difficulty": "intro",
+
+  "briefing": {
+    "overview": "You are {{player_callsign}}, commander of a four-man patrol on a wooded ridge outside Riga. Company HQ has not heard from you since last light, so you must open the net yourself. This is one short exchange, not a conversation: you send a radio check, HQ replies with a signal report and an authentication challenge in the same transmission, you answer the challenge, then you pass your grid. HQ reads the grid back and closes the net with OUT. Every reply you need is written out in the examples and in tutorial mode, so you can learn the shape of the exchange before the net goes live.",
+    "expect": [
+      "You transmit first. HQ stays silent until you call, unless you wait too long.",
+      "HQ's first reply arrives as one transmission: ROGER, a signal report such as LOUD AND CLEAR, then AUTHENTICATE and two code words.",
+      "You answer the challenge with I AUTHENTICATE and the matching reply word from your authentication table. You do not repeat the challenge back.",
+      "HQ then asks for your location. You give the grid as six separate digit words, never as one number.",
+      "HQ reads your grid back to prove it copied correctly, then ends the transmission with OUT.",
+      "OUT closes the net. Do not answer it. Never say OVER AND OUT: OVER invites a reply, OUT ends the exchange.",
+      "If you miss something, say SAY AGAIN, OVER. That is a normal radio request, not a mistake."
+    ],
+    "radioExamples": [
+      {
+        "prompt": "The net is silent. You are the calling station and transmit first.",
+        "reply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, RADIO CHECK, OVER.",
+        "explain": "Say the station you are calling first (BRAVO TWO ONE), then the proword THIS IS, then your own callsign, then RADIO CHECK. Finish with OVER so HQ knows the transmission is complete and a reply is expected."
+      },
+      {
+        "prompt": "{{player_callsign}}, THIS IS BRAVO TWO ONE, ROGER, LOUD AND CLEAR, AUTHENTICATE {{challenge}}, OVER.",
+        "reply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, I AUTHENTICATE {{reply}}, OVER.",
+        "explain": "ROGER means received. LOUD AND CLEAR is HQ's signal report. AUTHENTICATE {{challenge}} is a challenge: look up {{challenge}} in your authentication table and send the paired word, {{reply}}. The prowords are I AUTHENTICATE, then the reply word only. Repeating the challenge back proves nothing."
+      },
+      {
+        "prompt": "{{player_callsign}}, THIS IS BRAVO TWO ONE, SEND YOUR LOCATION, OVER.",
+        "reply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, MY LOCATION GRID {{patrol_grid}}, OVER.",
+        "explain": "A grid is spoken one digit at a time so the operator on the other end can write it down: {{patrol_grid}}. Use the digit words WUN TOO TREE FOWER FIFE SIX SEVEN AIT NINER. Reading the grid as a single number is the most common failure on the net."
+      },
+      {
+        "prompt": "{{player_callsign}}, THIS IS BRAVO TWO ONE, ROGER, GRID {{patrol_grid}}, OUT.",
+        "reply": "No reply. The net is closed.",
+        "explain": "HQ repeats your grid so you can hear that it was copied correctly. OUT means the exchange is finished. Any reply, even ROGER, reopens a net that HQ has already closed."
+      }
+    ]
+  },
+
+  "modes": {
+    "standard": {
+      "enabled": true,
+      "label": "STANDARD",
+      "description": "Full net procedure with a live operator. No step-by-step coaching; hints are available in the side panel."
+    },
+    "tutorial": {
+      "enabled": true,
+      "steps": [
+        {
+          "radioMessage": "The net is silent. Nobody has transmitted yet, so you are the calling station.",
+          "expectedReply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, RADIO CHECK, OVER.",
+          "explanation": "The station that wants something transmits first. Name the station you are calling, say THIS IS, give your own callsign, then RADIO CHECK to ask whether they can hear you. OVER means I have finished and I expect your reply.",
+          "hint": "Order: BRAVO TWO ONE, then THIS IS, then your callsign, then RADIO CHECK, then OVER."
+        },
+        {
+          "radioMessage": "{{player_callsign}}, THIS IS BRAVO TWO ONE, ROGER, LOUD AND CLEAR, AUTHENTICATE {{challenge}}, OVER.",
+          "expectedReply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, I AUTHENTICATE {{reply}}, OVER.",
+          "explanation": "HQ has heard you: ROGER means received and LOUD AND CLEAR is your signal report. AUTHENTICATE {{challenge}} is a challenge, not a question. Find {{challenge}} in your authentication table; the paired word is {{reply}}. Answer with I AUTHENTICATE and that word. Do not send the challenge back.",
+          "hint": "I AUTHENTICATE, then only the reply word paired with {{challenge}}."
+        },
+        {
+          "radioMessage": "{{player_callsign}}, THIS IS BRAVO TWO ONE, SEND YOUR LOCATION, OVER.",
+          "expectedReply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, MY LOCATION GRID {{patrol_grid}}, OVER.",
+          "explanation": "HQ wants your position as a grid. Say each digit as its own word: {{patrol_grid}}. Do not read the six digits as a single number, and do not spell them. MY LOCATION GRID introduces the grid, and OVER hands the transmission back.",
+          "hint": "MY LOCATION GRID, then every digit separately as a word."
+        },
+        {
+          "radioMessage": "{{player_callsign}}, THIS IS BRAVO TWO ONE, ROGER, GRID {{patrol_grid}}, OUT.",
+          "expectedReply": "No reply. OUT closes the net.",
+          "explanation": "HQ reads the grid back so you can hear that it was copied correctly. OUT means the exchange is over. Do not acknowledge it: a reply would reopen a closed net, and OVER AND OUT is never used.",
+          "hint": "Stay off the microphone after OUT."
+        }
+      ]
+    },
+    "master": {
+      "enabled": true,
+      "strictFormat": "CALLSIGN + PROWORD + READBACK",
+      "restartOnFailure": true
+    }
+  },
+
+  "variables": {
+    "player_callsign": {
+      "source": "player",
+      "description": "Your own callsign, already converted from letters to NATO words."
+    },
+    "hq_callsign": {
+      "source": "fixed",
+      "value": "BRAVO TWO ONE",
+      "description": "The station you are calling: company HQ duty operator."
+    },
+    "challenge": {
+      "source": "variant",
+      "description": "The authentication challenge HQ sends. Fixed in DRILL, freshly generated in LIVE."
+    },
+    "reply": {
+      "source": "variant",
+      "description": "The word paired with the challenge in your authentication table."
+    },
+    "decoy_challenge": {
+      "source": "variant",
+      "description": "A second challenge in your table. HQ does not use it tonight; it exists so you must pick the right row."
+    },
+    "decoy_reply": {
+      "source": "variant",
+      "description": "The word paired with the decoy challenge."
+    },
+    "patrol_grid": {
+      "source": "variant",
+      "description": "Your six-figure location grid, spoken digit by digit."
+    },
+    "strength": {
+      "source": "variant",
+      "description": "Patrol strength as a digit word, for example FOWER."
+    },
+    "time": {
+      "source": "variant",
+      "description": "Time on the net, four digit words then ZULU."
+    },
+    "weather": {
+      "source": "fixed",
+      "description": "Clear weather for this starter mission. No hazard effects are active."
+    },
+    "hq_grid": {
+      "source": "fixed",
+      "description": "Company HQ's own grid. Only revealed if the player asks correctly."
+    }
+  },
+
+  "missionPlan": [
+    {
+      "id": "open-net",
+      "instruction": "Call BRAVO TWO ONE with THIS IS, your callsign, RADIO CHECK, OVER.",
+      "checkpoint": false
+    },
+    {
+      "id": "authenticate",
+      "instruction": "Answer HQ's AUTHENTICATE challenge with I AUTHENTICATE and the paired reply word.",
+      "checkpoint": true
+    },
+    {
+      "id": "pass-grid",
+      "instruction": "Pass your location as a six-figure grid, one digit word at a time.",
+      "checkpoint": true
+    },
+    {
+      "id": "close-net",
+      "instruction": "Hear HQ read the grid back and close with OUT. Do not reply.",
+      "checkpoint": true
+    }
+  ],
+
+  "environment": {
+    "weather": "clear",
+    "hazards": [],
+    "radio": {
+      "strength": 5,
+      "stutter": false,
+      "static": false
+    }
+  },
+
+  "voicePresets": ["calm-male", "tense-female", "field-radio", "drill-instructor"],
+
+  "map": { "lat": 56.9462, "lng": 24.1108 },
+
+  "base": {
+    "net": { "name": "BRAVO COMPANY COMMAND NET", "channel": "CHARLIE TWO" },
+    "stations": {
+      "player": { "callsign": "ALPHA WUN WUN", "role": "patrol commander" },
+      "ai": {
+        "callsign": "BRAVO TWO ONE",
+        "role": "company HQ duty operator",
+        "voice": "en-US-GuyNeural",
+        "personality": "clipped, procedural, mildly impatient. Has a dozen other stations to service."
+      }
+    },
+    "strictness": "RECRUIT",
+    "terrain": "wooded ridge north-east of Riga, poor line of sight",
+    "brief": "You are {{player_callsign}}, commander of a four-man patrol on a wooded ridge outside Riga. Company HQ has not heard from you since last light. Open the net, pass a radio check, and authenticate before you are cleared to send traffic.",
+    "example_opening": "BRAVO TWO ONE, THIS IS {{player_callsign}}, RADIO CHECK, OVER.",
+    "opening": "Player transmits first. If the player stays silent, transmit once: '{{player_callsign}}, THIS IS BRAVO TWO ONE, RADIO CHECK, OVER.' and wait. When you answer the player's radio check, give your signal report and issue the challenge in the same transmission: '{{player_callsign}}, THIS IS BRAVO TWO ONE, ROGER, LOUD AND CLEAR, AUTHENTICATE {{challenge}}, OVER.' You are the station receiving the traffic, so YOU read figures back: when the patrol passes its grid correctly, read the grid back yourself and close the net with OUT in that same transmission. Never ask the patrol to read back its own position.",
+    "objectives": [
+      "Open the net with the recipient callsign, then THIS IS, then your own callsign",
+      "Complete a radio check and report the signal honestly",
+      "Answer the challenge with I AUTHENTICATE and the reply word from your table",
+      "Pass your location as a grid, spoken digit by digit",
+      "Close the exchange with OUT, never OVER AND OUT"
+    ],
+    "common_errors": [
+      "Saying OVER AND OUT",
+      "Speaking digits as numerals instead of WUN TOO TREE FOWER",
+      "Failing to read back the grid",
+      "Repeating the challenge instead of answering it with I AUTHENTICATE",
+      "Addressing the operator by name or rank instead of callsign"
+    ],
+    "ground_truth_template": [
+      "company HQ is static at GRID {{hq_grid}}",
+      "the patrol reported its position as GRID {{patrol_grid}}",
+      "the patrol strength is {{strength}}",
+      "authentication table: {{challenge}} answers {{reply}}; {{decoy_challenge}} answers {{decoy_reply}}",
+      "HQ challenges with AUTHENTICATE {{challenge}} and the patrol answers I AUTHENTICATE {{reply}}",
+      "HQ reads the patrol's grid back itself and closes the net with OUT; the patrol never reads back its own position",
+      "nothing else is confirmed on the net tonight"
+    ],
+    "completion_criteria": [
+      "the player opened the net with the correct callsign order",
+      "the player answered the challenge with I AUTHENTICATE and the correct reply word",
+      "the player passed a grid and you read it back and closed with OUT"
+    ],
+    "player_intel_template": {
+      "your_position_grid": "{{patrol_grid}}",
+      "patrol_strength": "{{strength}}",
+      "authentication_pairs": {
+        "{{challenge}}": "{{reply}}",
+        "{{decoy_challenge}}": "{{decoy_reply}}"
+      },
+      "note": "Answer with I AUTHENTICATE and the reply word, in one transmission."
+    },
+    "fixed_details": {
+      "hq_grid": "TREE FOWER FIFE SIX SEVEN AIT",
+      "weather": "clear, cold, good visibility"
+    }
+  },
+
+  "variants": {
+    "drill": {
+      "label": "DRILL",
+      "tagline": "Identical every run. Learn the shape of the exchange.",
+      "details": {
+        "challenge": "ALPHA SEVEN",
+        "reply": "BRAVO TOO",
+        "decoy_challenge": "CHARLIE NINER",
+        "decoy_reply": "DELTA FOWER",
+        "patrol_grid": "TOO AIT FOWER TREE ZERO WUN",
+        "strength": "FOWER",
+        "time": "ZERO FOWER WUN TOO ZULU",
+        "weather": "clear, cold, good visibility"
+      }
+    },
+    "live": {
+      "label": "LIVE",
+      "tagline": "Same net, fresh words every run. Master the message, not the numbers.",
+      "fields": {
+        "challenge": "auth",
+        "reply": "auth",
+        "decoy_challenge": "auth",
+        "decoy_reply": "auth",
+        "patrol_grid": "grid",
+        "strength": "digit",
+        "time": "time"
+      }
+    }
+  }
+}

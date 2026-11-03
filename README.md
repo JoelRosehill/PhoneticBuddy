@@ -1,0 +1,215 @@
+# PhoneticBuddy
+
+A web page that behaves like a tactical radio. You key the mic, speak a real
+NATO voice-procedure transmission, and an AI operator on the other end answers
+in character — through the same radio.
+
+**Live:** https://phonetic.84-15-193-24.sslip.io
+
+---
+
+## What works now (v3)
+
+- **Missions, not loose scenarios.** Two packs: *Starter missions* at Riga, and
+  *Field conditions* at Jēkabpils for the weather/radio demo.
+- **A map, and nothing else.** There is no mission list. Latvia opens as the
+  country view; tap a pack and the map flies in, spreading it into coloured
+  mission points. Tap one to open its briefing. The map ships its own geometry,
+  so there is no tile server or API key.
+- **Three ways to run a mission.**
+  - `STANDARD` — as briefed, live operator, no coaching.
+  - `TUTORIAL` — every operator message is explained before you answer, with a
+    model reply and a hint. Finish it to unlock confidence for the real run.
+  - `MASTER` — strict format (`CALLSIGN + PROWORD + READBACK`). One miss ends
+    the run, tells you exactly what was wrong, and requires a restart.
+- **A briefing that teaches.** Situation, what to expect step by step, worked
+  radio examples, a mission plan with checkpoints, and the mode selector.
+- **Instructions while you talk.** The in-mission BRIEF panel is non-modal:
+  push-to-talk and typed transmissions stay live while it is open.
+- **Field conditions.** Rain, fire, explosions, weak signal, static and stutter,
+  mixed in the browser. Starter missions are always clean.
+- **Operator voice presets.** Calm male, tense female, field radio, drill
+  instructor — saved on the device and applied server-side.
+- **Your own callsign.** Set it once in letters (`JR`, `J R`) and it is spoken
+  as NATO words (`JULIETT ROMEO`) everywhere. Stored on the device.
+- Push-to-talk on the phone, or type a transmission if the mic is refused
+- Local whisper STT, radio DSP in the browser, scored after-action report
+
+| # | Mission | Pack | Teaches |
+|---|---|---|---|
+| 1 | Radio Check & Authentication | Starter | opening a net, signal reports, challenge/reply |
+| 2 | Spelling & Grid | Starter | NATO alphabet, digit words, grid digit-by-digit |
+| 3 | Readback & Message Handling | Starter | MESSAGE/SEND, full readback, ROGER vs WILCO |
+| 101 | Field Conditions & Fire Mission | Field conditions | contact report, fire mission, working a weak net |
+
+## Run it
+
+```powershell
+npm start            # http://0.0.0.0:4321
+npm run dev          # same, with reload
+npm run eval         # prompt regression gate, needs the server running
+```
+
+The server is already running detached. After a reboot, start it again with one
+command from the project folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\launch.ps1
+```
+
+That stops anything on port 4321, starts the server from this directory, prints
+the health line and re-attaches the public hostname. Doing it by hand is:
+
+```powershell
+npm start
+node scripts/attach-caddy.mjs
+```
+
+`attach-caddy.mjs` is idempotent and only needed if Caddy restarts, because the
+route lives in Caddy's runtime config (its Caddyfile is not writable by this
+account). It talks to the admin API over plain HTTP — Node's `fetch` adds an
+`Origin` header that Caddy rejects with 403.
+
+## Caching and Safari
+
+There is no build step, so the server stamps the asset URLs with a hash of the
+frontend files (`?v=f55a1350`) and serves everything with `Cache-Control:
+no-cache`. Without that, Safari happily keeps an hour-old `app.js` and runs it
+against a newer `index.html`, which shows as a blank page after an update.
+`GET /api/health` reports the current `build`.
+
+To check the page in the engine Safari actually uses:
+
+```powershell
+npm i --no-save playwright
+$env:PLAYWRIGHT_BROWSERS_PATH="$PWD\.pw-browsers"
+npx playwright install webkit
+node scripts/webkit-check.mjs http://127.0.0.1:4321/ outputs/shots/webkit.png
+```
+
+It reports console errors, layout sizes and drives the pack → mission → briefing
+flow. Remove `.pw-browsers` afterwards; it is only a test fixture.
+
+Touch behaviour (tap a pin, drag from a pin, drag the background) is checked
+with real input events through Edge:
+
+```powershell
+node scripts/touch-test.mjs
+```
+
+## How a turn flows
+
+```
+mic (PTT) -> WAV 16k -> /api/turn -> whisper.cpp -> DeepSeek -> Edge TTS
+          -> browser DSP (300-3000 Hz bandpass, soft clip, noise bed, squelch)
+```
+
+Measured on this machine: STT ~1.0 s, LLM ~1.2 s, TTS ~0.5 s once warm.
+
+## Checks
+
+```powershell
+npm run eval            # operator prompt regression (14 scripted turns)
+node scripts/merge-check.mjs   # catalogue, tutorial walkthrough, master fail+restart, audio
+node scripts/touch-test.mjs    # real touch: pack tap, mission tap, drag
+```
+
+## How a mission becomes a run
+
+The full authoring contract is in `docs/MISSION_BUILDER.md`. In short:
+
+```
+missions/<id>.json
+  briefing        overview, expect[], radioExamples[] (prompt/reply/explain)
+  modes           standard | tutorial.steps[] | master rules
+  missionPlan     ordered steps, some marked as checkpoints
+  variables       every {{placeholder}} used anywhere in the file
+  environment     weather, hazards[], radio strength/stutter/static
+  voicePresets    which operator voices the mission allows
+  base            callsigns, net, ground truth, player packet
+
+  variants.drill.details     the frozen numbers — same every run
+  variants.live.fields       {name: type} -> AI generates fresh values
+```
+
+`server/lib/details.mjs` asks DeepSeek for the LIVE values, then validates every
+one against a strict radio format (`grid` is six digit words, `time` is four
+digit words then ZULU, and so on). Anything malformed or duplicated is replaced
+with a locally generated value, so a bad completion can never reach the operator
+as a nonsense grid.
+
+## Layout
+
+```
+server/index.mjs              routes and the turn pipeline
+server/lib/missions.mjs       catalogue, run builder, template interpolation
+server/lib/comm-format.mjs    strict MASTER format validation + exact mistakes
+server/lib/callsign.mjs       letters -> NATO words, board-error callsign
+server/lib/details.mjs        LIVE detail generation, validation, local fallback
+server/lib/prompt.mjs         loads the role spec, builds the scenario block
+server/lib/deepseek.mjs       chat completions + debrief generation
+server/lib/tts.mjs            Edge neural voices, cached, SAPI fallback
+server/lib/stt.mjs            whisper.cpp wrapper + radio transcript normaliser
+server/lib/sessions.mjs       session state, protocol metrics, scoring
+prompts/radio-operator.md     THE ROLE SPEC — the actual product
+missions/*.json               base situation + drill/live variants + map point
+public/                       map, missions, briefing, radio UI, audio DSP
+public/map.js                 pan/zoom camera, multi-pack pins, pack expansion
+public/effects.js             rain, fire, bombs, weak signal, static, stutter
+public/geo/baltics.json       Latvia + neighbours (built by scripts/build-geo.mjs)
+bin/whisper/                  whisper.cpp v1.7.6 (prebuilt, BLAS)
+models/ggml-base.en.bin       speech recognition model
+scripts/eval-prompt.mjs       asserts the operator never drifts into chatbot mode
+scripts/build-geo.mjs         rebuilds the map geometry from Natural Earth
+scripts/turn-probe.mjs        manual multi-turn probe
+scripts/shot.mjs              phone-sized screenshots over the DevTools protocol
+```
+
+## API
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/health` | liveness, build hash, modes, voice presets |
+| `GET` | `/api/missions?callsign=` | `{missions, categories}` — mission copy + pack metadata |
+| `GET` | `/api/missions/:id` | one public mission |
+| `POST` | `/api/session/start` | `{missionId, mode, voicePreset, callsign}` |
+| `POST` | `/api/session/:id/turn` | text or WAV → reply + tutorial feedback / master checks |
+| `POST` | `/api/session/:id/restart` | restart a master run |
+| `POST` | `/api/session`, `/api/turn` | legacy v2 routes kept for the scripts |
+| `POST` | `/api/debrief` | score, metrics, written after-action |
+
+## Editing behaviour
+
+- Voice procedure, prowords, tone, output contract: `prompts/radio-operator.md`
+- A mission's situation, ground truth, and what the player may know:
+  `missions/*.json`. `player_intel_template` is shown; `ground_truth_template`
+  never is.
+- Mission text may use `{{player_callsign}}` (the player's own callsign) and
+  `{{board_callsign}}` (a deliberately wrong version, for the spelling mission).
+  Both are resolved per run, so never hardcode ALPHA WUN WUN in a template.
+- To add a mission: read `docs/MISSION_BUILDER.md`, then drop a file in
+  `missions/` with briefing, modes, missionPlan, variables, environment and a
+  `map` point. It appears on the map automatically.
+- Voice presets are resolved server-side (`VOICE_PRESETS` in `server/lib/tts.mjs`)
+  and applied to both Edge TTS and the SAPI fallback.
+- Environment effects are browser-side: `public/effects.js` owns rain, fire,
+  explosions, weak signal, static and stutter. Starter missions declare a clear
+  environment, so they stay silent.
+- The map geometry is generated, not hand-drawn: `npm run geo` downloads
+  Natural Earth country outlines, lakes, rivers and populated places, clips them
+  to the Baltic box and writes `public/geo/baltics.json`. Close zooms show the
+  graticule, rivers, lakes and town names, so the map stays legible away from
+  the coast.
+- Afterwards always run `npm run eval` — it replays every mission in its DRILL
+  variant and catches digital numerals, long transmissions, `OVER AND OUT`,
+  markdown leaking into speech, and the operator awarding itself `WILCO`.
+
+## Known caveats
+
+- **The site is public and open.** Anyone with the URL can use it and spend
+  DeepSeek credit. Add a passcode before sharing it anywhere.
+- **Home Wi-Fi may not reach it.** The ZTE router answers its own WAN IP on 443
+  from inside the LAN, so hairpin NAT shows its certificate instead. From
+  cellular (or anywhere outside) the URL works correctly.
+- Transcripts are appended to `logs/sessions.jsonl`. The API key lives in
+  `.env` and is gitignored.

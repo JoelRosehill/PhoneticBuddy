@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0A0C0B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>PhoneticBuddy</title>
+<link rel="stylesheet" href="/styles.css?v=__V__">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230A0C0B'/><path d='M28 62V38M38 70V30M48 58V42M58 74V26M68 60V40M78 66V34' stroke='%235FE08C' stroke-width='6' stroke-linecap='round'/></svg>">
+</head>
+<body>
+
+<div class="app">
+  <header class="topbar">
+    <button class="iconbtn hidden" id="back" aria-label="Back">‹</button>
+    <div class="wordmark">PHONETIC<em>BUDDY</em></div>
+    <div class="link" id="link"><i id="linkDot"></i><span id="linkText">ONLINE</span></div>
+  </header>
+
+  <main id="main">
+
+    <section class="view" id="viewMissions">
+      <div class="mstop">
+        <div class="idline">
+          <span class="idlbl">Operating as</span>
+          <button class="idbtn" id="idBtn">
+            <span id="idValue">ALPHA WUN WUN</span>
+            <span class="idchange">EDIT</span>
+          </button>
+        </div>
+      </div>
+      <div class="mappane" id="mapPane">
+        <div class="maphost" id="mapHost"></div>
+      </div>
+    </section>
+
+    <section class="view scroll hidden" id="viewBriefing">
+      <button class="crumb" id="briefBack">‹ MAP</button>
+      <div id="briefBody"></div>
+    </section>
+
+    <section class="view hidden" id="viewRadio">
+      <div class="netbar">
+        <i class="led" id="led"></i>
+        <span class="netwho" id="netWho">—</span>
+        <span class="modechip hidden" id="modeChip"></span>
+        <span class="envchip hidden" id="envChip"></span>
+        <span class="lat" id="latency"></span>
+      </div>
+
+      <div id="environment-effects" class="environment-effects" aria-hidden="true"></div>
+
+      <div class="tutorial-card hidden" id="tutorialCard" aria-live="polite"></div>
+
+      <section class="dashboard hidden" id="dashboard" aria-label="Mission instructions" aria-hidden="true">
+        <div class="dashhead">
+          <span>MISSION INSTRUCTIONS <em class="dashlive">PTT LIVE</em></span>
+          <button class="iconbtn" id="dashClose" aria-label="Close instructions">✕</button>
+        </div>
+        <div class="dashbody" id="dashBody"></div>
+        <div class="dashfoot">
+          <button class="btn" id="typeToggle">TYPE</button>
+          <button class="btn" id="debriefBtn">DEBRIEF</button>
+          <button class="btn" id="exitBtn">END</button>
+        </div>
+        <form class="typeform hidden" id="typeForm">
+          <input id="typeInput" placeholder="Type a transmission" autocomplete="off" autocorrect="off"
+                 autocapitalize="characters" maxlength="300">
+          <button type="submit">SEND</button>
+        </form>
+      </section>
+
+      <div class="log" id="log"></div>
+
+      <div class="masterpanel hidden" id="masterPanel" aria-live="assertive"></div>
+
+      <div class="dock">
+        <div class="status" id="status">NET OPEN</div>
+        <button class="ptt" id="ptt">HOLD TO TALK</button>
+      </div>
+
+      <button class="sidetab" id="sideTab" aria-controls="dashboard" aria-expanded="false">BRIEF</button>
+    </section>
+
+  </main>
+</div>
+
+<div class="overlay hidden" id="overlay">
+  <div class="modal">
+    <h2 id="modalTitle"></h2>
+    <div class="modalbody" id="modalBody"></div>
+    <div class="modalactions" id="modalActions"></div>
+  </div>
+</div>
+
+<script type="module" src="/app.js?v=__V__"></script>
+</body>
+</html>
