@@ -1,4 +1,5 @@
 import { MissionMap } from "./map.js";
+import { t, getLang, setLang, applyStatic } from "./i18n.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -60,42 +61,29 @@ const ALIASES = {
 
 const DEFAULT_CALLSIGN = "ALPHA WUN WUN";
 
-const VOICE_PRESETS = [
-  { id: "calm-male", label: "Calm male", desc: "Steady, unhurried net controller." },
-  {
-    id: "tense-female",
-    label: "Tense female",
-    desc: "Clipped and urgent, as under contact.",
-  },
-  {
-    id: "field-radio",
-    label: "Field radio",
-    desc: "Close-miked, tired and slightly muffled.",
-  },
-  {
-    id: "drill-instructor",
-    label: "Drill instructor",
-    desc: "Loud, exacting, no patience for sloppy procedure.",
-  },
-];
+const VOICE_PRESETS = ["calm-male", "tense-female", "field-radio", "drill-instructor"];
 
-const MODE_META = {
-  standard: {
-    label: "STANDARD",
-    tag: "RUN AS BRIEFED",
-    desc: "The operator expects the radio procedure from the briefing. No prompts or model answers.",
-  },
-  tutorial: {
-    label: "TUTORIAL",
-    tag: "GUIDED",
-    desc: "Every operator message is explained before you answer, with a hint and a model reply.",
-  },
-  master: {
-    label: "MASTER",
-    tag: "STRICT FORMAT",
-    desc: "Callsign, proword and readback must be exact. Any format miss restarts the mission.",
-  },
-};
+const MODES = ["standard", "tutorial", "master"];
+
+/** Missions finished on this device. Marked on the map. */
+function readDone() {
+  try {
+    return new Set(JSON.parse(localStorage.getItem("pb-done") || "[]"));
+  } catch {
+    return new Set();
+  }
+}
+
+function markDone(id) {
+  const done = readDone();
+  if (done.has(id)) return;
+  done.add(id);
+  try {
+    localStorage.setItem("pb-done", JSON.stringify([...done]));
+  } catch {
+    /* storage may be blocked */
+  }
+}
 
 /**
  * Preview conversion only. The server re-parses and validates on save, so this
@@ -114,11 +102,11 @@ function previewCallsign(raw) {
     } else if (/^\d{1,3}$/.test(t)) {
       for (const ch of t) out.push(DIGITS[Number(ch)]);
     } else {
-      return { ok: false, error: `Cannot read "${token}"` };
+      return { ok: false, error: t("modal.callsignUnread", { token }) };
     }
   }
-  if (!out.length) return { ok: false, error: "Enter a callsign" };
-  if (out.length > 6) return { ok: false, error: "Six words maximum" };
+  if (!out.length) return { ok: false, error: t("modal.callsignEmpty") };
+  if (out.length > 6) return { ok: false, error: t("modal.callsignMax") };
   return { ok: true, value: out.join(" ") };
 }
 
@@ -167,6 +155,11 @@ const esc = (s) =>
 
 const pad = (n) => String(n).padStart(2, "0");
 
+const clock = () => {
+  const d = new Date();
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
 async function readJson(res) {
   const text = await res.text();
   if (!text) return {};
@@ -206,6 +199,12 @@ function normalizeEnvironment(env = {}) {
       static: Boolean(radio.static),
     },
   };
+}
+
+/** Pack names in the interface language when the interface knows the pack. */
+function categoryName(id, fallback) {
+  const key = `category.${id}`;
+  return t(key) !== key ? t(key) : fallback || categoryLabel(id);
 }
 
 function categoryLabel(id) {
@@ -342,7 +341,7 @@ function buildCategories(metaCategories, missions) {
         Number.isFinite(Number(sourceMap.lat)) && Number.isFinite(Number(sourceMap.lng));
       groups.set(id, {
         id,
-        label: source.label || categoryLabel(id),
+        label: categoryName(id, source.label),
         blurb: source.blurb || "",
         map: hasPoint
           ? {
@@ -416,7 +415,12 @@ function normalizeMissionPayload(data) {
     }
   }
 
-  const missions = list.map((m, i) => adaptMission(m, i));
+  const done = readDone();
+  const missions = list.map((m, i) => {
+    const mission = adaptMission(m, i);
+    mission.done = done.has(mission.id);
+    return mission;
+  });
   return {
     missions,
     categories: buildCategories(metaCategories, missions),
@@ -427,23 +431,40 @@ function normalizeMissionPayload(data) {
 /* ------------------------------------------------------------------ status */
 
 function setLink(on) {
-  $("linkText").textContent = on ? "ONLINE" : "OFFLINE";
+  $("linkText").dataset.i18n = on ? "app.online" : "app.offline";
+  $("linkText").textContent = t($("linkText").dataset.i18n);
   $("link")?.classList.toggle("off", !on);
 }
 
-function setRadioStatus(text, kind = "") {
-  $("status").textContent = text;
-  $("status").className = "status " + kind;
-  $("led").className =
-    "led" +
-    (kind === "tx" ? " tx" : kind === "rx" ? " rx" : kind === "wait" ? " wait" : "");
+const LCD_CODES = {
+  "radio.netOpen": "NET OPEN",
+  "radio.tx": "TX",
+  "radio.rx": "RX",
+  "radio.wait": "STANDBY",
+  "radio.mic": "MIC",
+  "radio.restart": "RESTART",
+};
+
+/** Radio state shown on the handset's screen, its LED and the net bar. */
+function setRadioStatus(key, kind = "") {
+  state.statusKey = key;
+  state.statusKind = kind;
+  // The handset screen is small: it shows the radio code; the line under the
+  // handset spells the state out, or the push-to-talk hint when idle.
+  $("status").textContent = LCD_CODES[key] || t(key);
+  $("pttHint").textContent = kind ? t(key) : t("radio.holdKey");
+  const cls = kind === "tx" ? "tx" : kind === "rx" ? "rx" : kind === "wait" ? "wait" : "";
+  $("led").className = "led" + (cls ? ` ${cls}` : "");
+  const handset = $("ptt");
+  handset.classList.toggle("rx", cls === "rx");
+  handset.classList.toggle("wait", cls === "wait");
 }
 
-function setLatency(t) {
-  if (!t || (!t.stt && !t.llm)) return ($("latency").textContent = "");
+function setLatency(timing) {
+  if (!timing || (!timing.stt && !timing.llm)) return ($("latency").textContent = "");
   const bits = [];
-  if (t.stt) bits.push(`STT ${(t.stt / 1000).toFixed(1)}s`);
-  if (t.llm) bits.push(`NET ${(t.llm / 1000).toFixed(1)}s`);
+  if (timing.stt) bits.push(`STT ${(timing.stt / 1000).toFixed(1)}s`);
+  if (timing.llm) bits.push(`NET ${(timing.llm / 1000).toFixed(1)}s`);
   $("latency").textContent = bits.join(" · ");
 }
 
@@ -520,12 +541,18 @@ function effectsForTurn() {
 function environmentBits(env) {
   if (!env) return [];
   const bits = [];
-  if (env.weather === "rain") bits.push("RAIN");
-  for (const hazard of env.hazards) bits.push(String(hazard).toUpperCase());
-  if (env.radio.static) bits.push("STATIC");
-  if (env.radio.stutter) bits.push("STUTTER");
-  if (env.radio.strength < 4) bits.push(`SIG ${env.radio.strength}/5`);
+  if (env.weather === "rain") bits.push(t("env.chip.rain"));
+  for (const hazard of env.hazards) bits.push(hazardLabel(hazard));
+  if (env.radio.static) bits.push(t("env.chip.static"));
+  if (env.radio.stutter) bits.push(t("env.chip.stutter"));
+  if (env.radio.strength < 4) bits.push(t("env.chip.signal", { n: env.radio.strength }));
   return bits;
+}
+
+function hazardLabel(hazard) {
+  const key = `env.hazard.${String(hazard).toLowerCase()}`;
+  const text = t(key);
+  return text === key ? humanizeKey(hazard) : text;
 }
 
 function renderEnvChip() {
@@ -538,24 +565,15 @@ function renderEnvChip() {
 
 /* ------------------------------------------------------------------ modal */
 
-function modal(title, bodyHtml, actions = [{ label: "CLOSE" }]) {
+function modal(title, bodyHtml, actions = [{ label: t("modal.close") }]) {
   $("modalTitle").textContent = title;
   $("modalBody").innerHTML = bodyHtml;
-
-  // Fade the bottom edge only while there is more to scroll.
-  const body = $("modalBody");
-  const sync = () =>
-    body.classList.toggle(
-      "at-end",
-      body.scrollHeight - body.scrollTop - body.clientHeight < 8,
-    );
-  body.onscroll = sync;
-  requestAnimationFrame(sync);
 
   const host = $("modalActions");
   host.innerHTML = "";
   for (const a of actions) {
     const b = document.createElement("button");
+    b.type = "button";
     b.className = "btn" + (a.primary ? " primary" : "");
     b.textContent = a.label;
     b.onclick = () => {
@@ -565,6 +583,7 @@ function modal(title, bodyHtml, actions = [{ label: "CLOSE" }]) {
     host.appendChild(b);
   }
   $("overlay").classList.remove("hidden");
+  host.querySelector(".primary")?.focus();
 }
 
 function closeModal() {
@@ -662,7 +681,7 @@ function squelch(kind = "open") {
 
 async function ensureMic() {
   if (state.micReady) return true;
-  setRadioStatus("REQUESTING MIC", "wait");
+  setRadioStatus("radio.mic", "wait");
   try {
     state.stream = await navigator.mediaDevices.getUserMedia({
       audio: {
@@ -675,16 +694,11 @@ async function ensureMic() {
     state.micReady = true;
     return true;
   } catch {
-    setRadioStatus("NET OPEN");
-    openDashboard();
-    modal(
-      "MICROPHONE BLOCKED",
-      "The browser refused access. Allow the microphone for this site, or type transmissions from the instructions dashboard.",
-      [
-        { label: "TYPE INSTEAD", primary: true, onClick: () => $("typeToggle").click() },
-        { label: "CLOSE" },
-      ],
-    );
+    setRadioStatus("radio.netOpen");
+    modal(t("modal.micTitle"), `<p>${esc(t("modal.micBody"))}</p>`, [
+      { label: t("modal.close") },
+      { label: t("modal.typeInstead"), primary: true, onClick: () => openTypeForm() },
+    ]);
     return false;
   }
 }
@@ -942,6 +956,11 @@ function addLog({ type, who, text, tag, hint }) {
   if (type === "sys") {
     wrap.textContent = text;
   } else {
+    const time = document.createElement("span");
+    time.className = "time";
+    time.textContent = clock();
+    wrap.appendChild(time);
+
     const meta = document.createElement("span");
     meta.className = "meta";
     meta.textContent = who;
@@ -974,13 +993,13 @@ function addLog({ type, who, text, tag, hint }) {
 function noteProtocol(analysis) {
   if (!analysis) return;
   if (analysis.overAndOut) {
-    addLog({ type: "sys", text: "Protocol — never say OVER AND OUT" });
+    addLog({ type: "sys", text: t("proto.overAndOut") });
   } else if (analysis.noClosing) {
-    addLog({ type: "sys", text: "Protocol — end with OVER or OUT" });
+    addLog({ type: "sys", text: t("proto.noClosing") });
   } else if (analysis.numeralsAsDigits) {
-    addLog({ type: "sys", text: "Protocol — speak digits as words" });
+    addLog({ type: "sys", text: t("proto.digits") });
   } else if (analysis.long) {
-    addLog({ type: "sys", text: `Protocol — ${analysis.words} words is a long burst` });
+    addLog({ type: "sys", text: t("proto.long", { n: analysis.words }) });
   }
 }
 
@@ -991,7 +1010,7 @@ function show(viewId) {
     $(id).classList.toggle("hidden", id !== viewId);
   }
   $("back").classList.toggle("hidden", viewId === "viewMissions");
-  $("sideTab").classList.toggle("hidden", viewId !== "viewRadio");
+  state.view = viewId;
 
   if (viewId !== "viewRadio" && state.dashboardOpen) closeDashboard();
 
@@ -1001,7 +1020,7 @@ function show(viewId) {
 
 async function loadMissions() {
   const res = await fetch(`/api/missions?callsign=${encodeURIComponent(state.callsign)}`);
-  if (!res.ok) throw new Error("The mission list could not be loaded");
+  if (!res.ok) throw new Error(t("fatal.list"));
   const data = await readJson(res);
   const normalized = normalizeMissionPayload(data);
 
@@ -1024,7 +1043,7 @@ function ensureMap() {
       // A map failure must not take the whole app down with it.
       console.error("[map] could not start", err);
       map = null;
-      showFatal(err, "The map could not start.");
+      showFatal(err, t("fatal.map"));
       return null;
     }
   }
@@ -1039,10 +1058,9 @@ function showFatal(err, note) {
 
   main.innerHTML = `
     <div class="fatal">
-      <span class="fatal-kicker">NET NOT OPEN</span>
-      <h2>${esc(note || "The app could not start.")}</h2>
-      <p>${esc(err?.message || "Unknown error")}</p>
-      <button class="primary" id="fatalReload" type="button">RELOAD</button>
+      <h2>${esc(note || t("fatal.title"))}</h2>
+      <p>${esc(err?.message || "")}</p>
+      <button class="primary" id="fatalReload" type="button">${esc(t("fatal.reload"))}</button>
     </div>`;
   $("fatalReload").onclick = () => location.reload();
 }
@@ -1051,13 +1069,17 @@ function showFatal(err, note) {
 
 function openCallsignEditor() {
   modal(
-    "YOUR CALLSIGN",
-    `<input class="csfld" id="csInput" value="${esc(state.callsign)}"
+    t("modal.callsignTitle"),
+    `<input class="csfld" id="csInput" value="${esc(state.callsign)}" aria-label="${esc(
+      t("modal.callsignTitle"),
+    )}"
             autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" maxlength="40">
-     <div class="cspreview" id="csPreview">${esc(state.callsign)}</div>
-     <p class="cshint">Type letters, digits, or NATO words. <code>JR</code> or <code>J R</code> becomes
-     <code>JULIETT ROMEO</code>. Used for every mission on this device.</p>`,
-    [{ label: "CANCEL" }, { label: "SAVE", primary: true, onClick: saveCallsign }],
+     <div class="cspreview" id="csPreview" aria-live="polite">${esc(state.callsign)}</div>
+     <p class="cshint">${esc(t("modal.callsignHint"))}</p>`,
+    [
+      { label: t("modal.cancel") },
+      { label: t("modal.save"), primary: true, onClick: saveCallsign },
+    ],
   );
 
   const input = $("csInput");
@@ -1076,8 +1098,8 @@ function openCallsignEditor() {
 async function saveCallsign() {
   const parsed = previewCallsign($("csInput")?.value ?? "");
   if (!parsed.ok) {
-    modal("YOUR CALLSIGN", `<p class="cshint">${esc(parsed.error)}</p>`, [
-      { label: "CLOSE", primary: true },
+    modal(t("modal.callsignTitle"), `<p class="cshint">${esc(parsed.error)}</p>`, [
+      { label: t("modal.close"), primary: true },
     ]);
     return;
   }
@@ -1149,7 +1171,7 @@ function flattenVariables(value, prefix = "", out = []) {
 
 function missionVoicePresets() {
   const list = state.mission?.voicePresets;
-  return Array.isArray(list) && list.length ? list : VOICE_PRESETS.map((v) => v.id);
+  return Array.isArray(list) && list.length ? list : VOICE_PRESETS;
 }
 
 function ensureVoicePreset() {
@@ -1163,8 +1185,8 @@ function ensureVoicePreset() {
 function voiceOptionsHtml(selectedId) {
   return missionVoicePresets()
     .map((id) => {
-      const preset = VOICE_PRESETS.find((v) => v.id === id);
-      const label = preset ? preset.label : humanizeKey(id);
+      const key = `voice.${id}`;
+      const label = t(key) === key ? humanizeKey(id) : t(key);
       return `<option value="${esc(id)}"${id === selectedId ? " selected" : ""}>${esc(
         label,
       )}</option>`;
@@ -1174,13 +1196,10 @@ function voiceOptionsHtml(selectedId) {
 
 function voiceSectionHtml(selectId) {
   return `<section class="section">
-      <span class="lbl">Radio operator voice</span>
-      <div class="voicerow">
-        <select id="${selectId}" class="voiceselect" aria-label="Radio operator voice preset">
-          ${voiceOptionsHtml(state.voicePreset)}
-        </select>
-      </div>
-      <p class="pnote">Presets change the operator's delivery. Your choice is saved on this device and sent with each transmission.</p>
+      <label class="lbl" for="${selectId}">${esc(t("brief.voice"))}</label>
+      <select id="${selectId}" class="voiceselect">
+        ${voiceOptionsHtml(state.voicePreset)}
+      </select>
     </section>`;
 }
 
@@ -1210,88 +1229,88 @@ function modeEnabled(id) {
 }
 
 function modeMetaLabel(id) {
-  return MODE_META[id]?.label || String(id || "").toUpperCase();
+  const key = `mode.${id}`;
+  return t(key) === key ? humanizeKey(id) : t(key);
 }
 
 function modeDescription(id) {
-  if (id === "standard") {
-    const cfg = state.mission?.modes?.standard || {};
-    return cfg.description || cfg.tagline || MODE_META.standard.desc;
-  }
-  if (id === "tutorial") {
-    if (!tutorialEnabled()) return "Not available for this mission.";
-    const count = tutorialSteps().length;
-    return `${count} guided exchange${count === 1 ? "" : "s"}. Each operator message is explained before you answer.`;
-  }
+  if (!modeEnabled(id)) return t("mode.unavailable");
+  if (id === "tutorial") return t("mode.tutorial.desc", { n: tutorialSteps().length });
   if (id === "master") {
-    if (!masterEnabled()) return "Not available for this mission.";
     const cfg = state.mission?.modes?.master || {};
-    const format = cfg.strictFormat || "CALLSIGN + PROWORD + READBACK";
-    return `Strict format: ${format}. ${
-      cfg.restartOnFailure !== false
-        ? "One miss restarts the mission."
-        : "Every miss is recorded in the debrief."
-    }`;
+    return t("mode.master.desc", {
+      rule: t(
+        cfg.restartOnFailure !== false ? "brief.strictRestart" : "brief.strictRecord",
+      ),
+    });
   }
-  return "";
+  return t("mode.standard.desc");
 }
 
+/** Three modes as one segmented control, with the chosen mode's line under it. */
 function modesHtml() {
-  return ["standard", "tutorial", "master"]
-    .map((id) => {
-      const enabled = modeEnabled(id);
-      const selected = state.mode === id;
-      const meta = MODE_META[id];
-      return `<button type="button" class="mode${selected ? " on" : ""}${
-        enabled ? "" : " off"
-      }" data-mode="${id}" aria-pressed="${selected}" ${enabled ? "" : "disabled"}>
-        <span class="modetop">
-          <span class="modelabel">${esc(meta.label)}</span>
-          <span class="modetag">${enabled ? esc(meta.tag) : "NOT AVAILABLE"}</span>
-        </span>
-        <span class="modedesc">${esc(modeDescription(id))}</span>
-      </button>`;
-    })
-    .join("");
+  const buttons = MODES.map((id) => {
+    const enabled = modeEnabled(id);
+    const selected = state.mode === id;
+    return `<button type="button" class="mode${selected ? " on" : ""}${
+      enabled ? "" : " off"
+    }" data-mode="${id}" aria-pressed="${selected}" ${enabled ? "" : "disabled"}>${esc(
+      modeMetaLabel(id),
+    )}</button>`;
+  }).join("");
+  return `<div class="segmented" role="group" aria-label="${esc(t("brief.mode"))}">${buttons}</div>
+    <p class="modedesc">${esc(modeDescription(state.mode))}</p>`;
 }
 
 function expectHtml() {
   const items = state.mission?.briefing?.expect || [];
   if (!items.length) return "";
   return `<section class="section">
-      <span class="lbl">What to expect</span>
-      <ul class="list expectlist">${items
+      <h2>${esc(t("brief.expect"))}</h2>
+      <ol class="list expectlist">${items
         .map((item) => `<li>${esc(interpolateText(item))}</li>`)
-        .join("")}</ul>
+        .join("")}</ol>
     </section>`;
 }
 
-function examplesHtml() {
+function exampleHtml(ex) {
+  return `<div class="rex">
+      <div class="rexline">
+        <span class="rexwho">${esc(t("brief.theySay"))}</span>
+        <span class="rextext">${esc(interpolateText(ex.prompt))}</span>
+      </div>
+      <div class="rexline you">
+        <span class="rexwho">${esc(t("brief.youReply"))}</span>
+        <span class="rextext">${esc(interpolateText(ex.reply))}</span>
+      </div>
+      ${
+        ex.explain
+          ? `<details class="rexwhy"><summary>${esc(t("tut.why"))}</summary><p class="rexexplain">${esc(
+              interpolateText(ex.explain),
+            )}</p></details>`
+          : ""
+      }
+    </div>`;
+}
+
+/** Two examples up front; the rest fold away so the briefing stays short. */
+function examplesHtml({ all = false } = {}) {
   const examples = state.mission?.briefing?.radioExamples || [];
   if (!examples.length) return "";
+  const first = all ? examples : examples.slice(0, 2);
+  const rest = all ? [] : examples.slice(2);
   return `<section class="section">
-      <span class="lbl">How a transmission sounds</span>
-      <div class="radioexamples">
-        ${examples
-          .map(
-            (ex) => `<div class="rex">
-              <div class="rexline">
-                <span class="rexwho">THEY SAY</span>
-                <span class="rextext mono">${esc(interpolateText(ex.prompt))}</span>
-              </div>
-              <div class="rexline you">
-                <span class="rexwho">YOU REPLY</span>
-                <span class="rextext mono">${esc(interpolateText(ex.reply))}</span>
-              </div>
-              ${
-                ex.explain
-                  ? `<p class="rexexplain">${esc(interpolateText(ex.explain))}</p>`
-                  : ""
-              }
-            </div>`,
-          )
-          .join("")}
-      </div>
+      <h2>${esc(t("brief.examples"))}</h2>
+      <div class="radioexamples">${first.map(exampleHtml).join("")}</div>
+      ${
+        rest.length
+          ? `<details class="moreex"><summary><span class="more">${esc(
+              t("brief.moreExamples", { n: rest.length }),
+            )}</span></summary><div class="radioexamples">${rest
+              .map(exampleHtml)
+              .join("")}</div></details>`
+          : ""
+      }
     </section>`;
 }
 
@@ -1299,14 +1318,17 @@ function planHtml() {
   const plan = state.mission?.missionPlan || [];
   if (!plan.length) return "";
   return `<section class="section">
-      <span class="lbl">Mission plan</span>
+      <h2>${esc(t("brief.plan"))}</h2>
       <ol class="planlist">
         ${plan
           .map(
             (point, i) => `<li${point.checkpoint ? ' class="checkpoint"' : ""}>
-              <span class="planmark">${point.checkpoint ? "◆" : pad(i + 1)}</span>
-              <span class="plantext">${esc(interpolateText(point.instruction))}</span>
-              ${point.checkpoint ? '<span class="plantag">CHECKPOINT</span>' : ""}
+              <span class="planmark">${i + 1}</span>
+              <span class="plantext">${esc(interpolateText(point.instruction))}${
+                point.checkpoint
+                  ? `<span class="plantag">${esc(t("brief.checkpoint"))}</span>`
+                  : ""
+              }</span>
             </li>`,
           )
           .join("")}
@@ -1314,7 +1336,7 @@ function planHtml() {
     </section>`;
 }
 
-function variablesHtml(variables, label = "Your packet", note = "") {
+function variablesHtml(variables, label = t("packet.title"), note = "") {
   const vars = variables && typeof variables === "object" ? variables : {};
   const authRows = [];
 
@@ -1348,7 +1370,7 @@ function variablesHtml(variables, label = "Your packet", note = "") {
   if (!rows.length && !authRows.length && !note) return "";
 
   return `<section class="section">
-      <span class="lbl">${esc(label)}</span>
+      <h2>${esc(label)}</h2>
       ${
         rows.length
           ? `<div class="packet">
@@ -1366,7 +1388,9 @@ function variablesHtml(variables, label = "Your packet", note = "") {
       ${
         authRows.length
           ? `<div class="authtable">
-              <div class="authrow head"><span>If challenged</span><span>Reply</span></div>
+              <div class="authrow head"><span>${esc(t("packet.ifChallenged"))}</span><span>${esc(
+                t("packet.reply"),
+              )}</span></div>
               ${authRows
                 .map(
                   ([challenge, reply]) =>
@@ -1382,7 +1406,7 @@ function variablesHtml(variables, label = "Your packet", note = "") {
     </section>`;
 }
 
-function environmentHtml(env, label = "Conditions") {
+function environmentHtml(env, label = t("brief.conditions")) {
   const normalized = normalizeEnvironment(env || {});
   const meaningful =
     normalized.weather === "rain" ||
@@ -1393,18 +1417,18 @@ function environmentHtml(env, label = "Conditions") {
   if (!meaningful) return "";
 
   const rows = [
-    ["Weather", normalized.weather === "rain" ? "Rain, reduced visibility" : "Clear"],
+    [t("env.weather"), t(normalized.weather === "rain" ? "env.rain" : "env.clear")],
   ];
   if (normalized.hazards.length) {
-    rows.push(["Hazards", normalized.hazards.map((h) => h.toUpperCase()).join(" · ")]);
+    rows.push([t("env.hazards"), normalized.hazards.map(hazardLabel).join(", ")]);
   }
-  const radio = [`Signal ${normalized.radio.strength}/5`];
-  if (normalized.radio.static) radio.push("static");
-  if (normalized.radio.stutter) radio.push("stutters");
-  rows.push(["Radio", radio.join(" · ")]);
+  const radio = [t("env.signal", { n: normalized.radio.strength })];
+  if (normalized.radio.static) radio.push(t("env.static"));
+  if (normalized.radio.stutter) radio.push(t("env.stutter"));
+  rows.push([t("env.radio"), radio.join(", ")]);
 
   return `<section class="section">
-      <span class="lbl">${esc(label)}</span>
+      <h2>${esc(label)}</h2>
       <div class="packet">
         ${rows
           .map(
@@ -1420,19 +1444,21 @@ function environmentHtml(env, label = "Conditions") {
 
 function prowordsHtml() {
   const prowords = [
-    ["ROGER", "received"],
-    ["WILCO", "will comply"],
-    ["OVER", "reply expected"],
-    ["OUT", "no reply"],
-    ["SAY AGAIN", "repeat"],
-    ["READ BACK", "repeat to me"],
-    ["I SPELL", "letters follow"],
-    ["FIGURES", "numbers follow"],
+    "ROGER",
+    "WILCO",
+    "OVER",
+    "OUT",
+    "SAY AGAIN",
+    "READ BACK",
+    "I SPELL",
+    "FIGURES",
   ];
   return `<section class="section">
-      <span class="lbl">Prowords</span>
+      <h2>${esc(t("prow.title"))}</h2>
       <div class="ref">
-        ${prowords.map(([p, d]) => `<div><span>${p}</span>${d}</div>`).join("")}
+        ${prowords
+          .map((p) => `<div><span>${p}</span>${esc(t(`prow.${p}`))}</div>`)
+          .join("")}
       </div>
     </section>`;
 }
@@ -1473,44 +1499,54 @@ function renderBriefing() {
   const masterWarning =
     state.mode === "master" && masterCfg.enabled
       ? `<div class="masterwarn">
-          <span class="masterwarn-k">STRICT FORMAT</span>
-          <strong>${esc(masterCfg.strictFormat)}</strong>
-          <p>${
-            masterCfg.restartOnFailure
-              ? "One format miss and the operator restarts the whole mission."
-              : "Every format miss is recorded in the after-action report."
-          }</p>
+          <strong>${esc(t("brief.strict"))}: ${esc(masterCfg.strictFormat)}</strong>
+          <p>${esc(t(masterCfg.restartOnFailure ? "brief.strictRestart" : "brief.strictRecord"))}</p>
         </div>`
       : "";
 
+  const meta = [
+    t("brief.mission", { n: pad(m.order) }),
+    t(`level.${m.difficulty}`) === `level.${m.difficulty}`
+      ? humanizeKey(m.difficulty)
+      : t(`level.${m.difficulty}`),
+    m.location,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   body.innerHTML = `
-    <div class="briefhead">
-      <span class="kicker">Mission ${pad(m.order)} · ${esc(m.difficulty)}${
-        m.location ? ` · ${esc(m.location)}` : ""
-      }</span>
-      <h1>${esc(m.title)}</h1>
-      <p class="briefoverview">${esc(interpolateText(m.briefing.overview))}</p>
-      <div class="youare">Operating as <strong>${esc(state.callsign)}</strong></div>
-    </div>
+    <article class="brief">
+      <div class="briefmargin" aria-hidden="true">
+        <span>${esc(gridRef(m.map))}</span><span>${esc(state.callsign)}</span>
+      </div>
+      <div class="briefhead">
+        <h1>${esc(m.title)}</h1>
+        <p class="briefmeta">${esc(meta)}</p>
+        <details class="briefoverview">
+          <summary><span class="lead">${esc(interpolateText(m.briefing.overview))}</span><span class="more">${esc(
+            t("brief.readMore"),
+          )}</span></summary>
+        </details>
+      </div>
 
-    ${expectHtml()}
-    ${examplesHtml()}
-    ${planHtml()}
-    ${environmentHtml(m.environment, "Mission conditions")}
-    <p class="pnote briefhint">Your packet — grids, authentication pairs and the operator's figures — appears in the in-mission BRIEF panel once the net opens. The panel stays open while you talk.</p>
+      ${expectHtml()}
+      ${examplesHtml()}
+      ${planHtml()}
+      ${environmentHtml(m.environment)}
 
-    <section class="section">
-      <span class="lbl">Run mode</span>
-      <div class="modes">${modesHtml()}</div>
-    </section>
+      <section class="section">
+        <h2>${esc(t("brief.mode"))}</h2>
+        ${modesHtml()}
+        ${masterWarning}
+      </section>
 
-    ${masterWarning}
-
-    ${voiceSectionHtml("briefVoice")}
+      ${voiceSectionHtml("briefVoice")}
+      <p class="pnote section">${esc(t("brief.packetNote"))}</p>
+    </article>
 
     <div class="startbar">
       <button class="primary" id="startBtn" type="button" ${state.preparing ? "disabled" : ""}>
-        ${state.preparing ? "Preparing the net…" : "Start transmission"}
+        ${esc(t(state.preparing ? "brief.preparing" : "brief.start"))}
       </button>
     </div>`;
 
@@ -1525,12 +1561,27 @@ function renderBriefing() {
   if (start) start.onclick = () => startSession();
 }
 
+/** The mission's position, written like a sheet's margin reference. */
+function gridRef(point) {
+  if (!point) return "";
+  const dm = (v, pos, neg) => {
+    const abs = Math.abs(v);
+    const deg = Math.floor(abs);
+    const min = Math.round((abs - deg) * 60);
+    return `${deg}\u00b0${pad(min)}\u2032${v >= 0 ? pos : neg}`;
+  };
+  return `${dm(point.lat, "N", "S")} ${dm(point.lng, "E", "W")}`;
+}
+
 function chooseMode(id) {
   if (state.preparing || !modeEnabled(id)) return;
   const scroll = $("viewBriefing").scrollTop;
+  const open = $("briefBody").querySelector(".briefoverview")?.open;
   state.mode = id;
   renderBriefing();
+  if (open) $("briefBody").querySelector(".briefoverview").open = true;
   $("viewBriefing").scrollTop = scroll;
+  $("briefBody").querySelector(`[data-mode="${id}"]`)?.focus();
 }
 
 async function startSession() {
@@ -1589,11 +1640,9 @@ async function startSession() {
 
     enterRadio(data.firstMessage || "");
   } catch (err) {
-    modal(
-      "COULD NOT OPEN THE NET",
-      `<p class="pnote" style="margin-top:0">${esc(err.message)}</p>`,
-      [{ label: "BACK", primary: true }],
-    );
+    modal(t("modal.openFailed"), `<p>${esc(err.message)}</p>`, [
+      { label: t("modal.back"), primary: true },
+    ]);
   } finally {
     state.preparing = false;
     if (!$("viewBriefing").classList.contains("hidden")) renderBriefing();
@@ -1607,6 +1656,41 @@ function netLabel() {
   if (!m) return "—";
   const channel = m.net?.channel;
   return `${m.operatorCallsign}${channel ? ` · CH ${channel}` : ""}`;
+}
+
+/** The transmission on the net right now, at full size above the log. */
+/** The plan as legend symbols; progress is shown only where it is known. */
+function renderLegend() {
+  const host = $("legend");
+  const plan = state.mission?.missionPlan || [];
+  if (!plan.length || state.view !== "viewRadio") {
+    host.classList.add("hidden");
+    return;
+  }
+  const steps = tutorialSteps();
+  const tracked = state.mode === "tutorial" && steps.length === plan.length;
+  const at = currentTutorialStep().index;
+  host.innerHTML = `<span class="lgtitle">${esc(t("brief.plan"))}</span>${plan
+    .map((p, i) => {
+      const cls = [
+        p.checkpoint ? "cp" : "",
+        tracked && i < at ? "done" : "",
+        tracked && i === at ? "here" : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      return `<li class="${cls}" title="${esc(interpolateText(p.instruction))}">${i + 1}</li>`;
+    })
+    .join("")}<span class="lgkey">${esc(t("legend.key"))}</span>`;
+  host.classList.remove("hidden");
+}
+
+function setNow(who, text, { silent = false } = {}) {
+  const card = $("nowCard");
+  $("nowWho").textContent = who || "";
+  $("nowText").textContent = text || "";
+  card.classList.toggle("silent", silent);
+  card.classList.toggle("hidden", !text || state.mode === "tutorial");
 }
 
 /**
@@ -1630,14 +1714,14 @@ function logOperatorOpening(firstMessage) {
   if (missionExpectsPlayerFirst()) {
     // The briefing says the player opens the net, so the server's fallback
     // line is guidance, not traffic. Never show or speak it as the operator.
-    addLog({ type: "sys", text: "NET SILENT · YOU ARE THE CALLING STATION" });
+    setNow("", t("radio.silent"), { silent: true });
     return;
   }
+  setNow(state.mission.operatorCallsign, interpolateText(firstMessage));
   addLog({
     type: "op",
     who: state.mission.operatorCallsign,
     text: interpolateText(firstMessage),
-    tag: "NET OPEN",
   });
   loadEffects()
     .then(() => speakLocal(interpolateText(firstMessage)))
@@ -1649,16 +1733,16 @@ function enterRadio(firstMessage) {
   $("netWho").textContent = netLabel();
   $("modeChip").textContent = modeMetaLabel(state.mode);
   $("modeChip").classList.remove("hidden");
+  $("netGrid").textContent = gridRef(state.mission?.map);
   setLatency(null);
+  setNow("", "");
+  closeTypeForm();
   show("viewRadio");
-  setRadioStatus("NET OPEN");
+  setRadioStatus("radio.netOpen");
   closeDashboard();
 
-  addLog({ type: "sys", text: `${modeMetaLabel(state.mode)} · NET OPEN` });
   if (firstMessage) {
-    if (state.mode === "tutorial") {
-      addLog({ type: "sys", text: "TUTORIAL · READ THE GUIDANCE ABOVE" });
-    } else {
+    if (state.mode !== "tutorial") {
       logOperatorOpening(firstMessage);
     }
   }
@@ -1666,6 +1750,7 @@ function enterRadio(firstMessage) {
   renderTutorial();
   renderMasterPanel();
   renderEnvChip();
+  renderLegend();
   initAudio().catch(() => {});
 }
 
@@ -1680,27 +1765,29 @@ async function pressStart() {
   try {
     startCapture();
   } catch {
-    addLog({ type: "sys", text: "Audio capture failed" });
+    addLog({ type: "sys", text: t("radio.captureFailed") });
     return;
   }
 
   state.transmitting = true;
   state.txStart = Date.now();
   $("ptt").classList.add("active");
-  setRadioStatus("TRANSMITTING", "tx");
+  squelch("open");
+  setRadioStatus("radio.tx", "tx");
 }
 
 async function pressEnd() {
   if (!state.transmitting) return;
   state.transmitting = false;
   $("ptt").classList.remove("active");
+  squelch("close");
   const held = Date.now() - state.txStart;
   const samples = stopCapture();
   const transcript = await stopRecognition();
 
   if ((!samples || held < 350) && !transcript) {
-    setRadioStatus("NET OPEN");
-    addLog({ type: "sys", text: "Too short — hold while you speak" });
+    setRadioStatus("radio.netOpen");
+    addLog({ type: "sys", text: t("radio.tooShort") });
     return;
   }
 
@@ -1716,7 +1803,7 @@ function abortTransmission() {
   $("ptt")?.classList.remove("active");
   stopCapture();
   stopRecognition();
-  setRadioStatus("NET OPEN");
+  setRadioStatus("radio.netOpen");
 }
 
 async function sendTurn({ text = "", audioBase64 = null, silent = false } = {}) {
@@ -1727,7 +1814,7 @@ async function sendTurn({ text = "", audioBase64 = null, silent = false } = {}) 
 
   state.busy = true;
   $("ptt").disabled = true;
-  setRadioStatus("WAITING FOR OPERATOR", "wait");
+  setRadioStatus("radio.wait", "wait");
   const turnSession = state.sessionId;
 
   if (state.mode === "tutorial") {
@@ -1751,19 +1838,20 @@ async function sendTurn({ text = "", audioBase64 = null, silent = false } = {}) 
     });
     const data = await readJson(res);
 
-    if (!res.ok) throw new Error(data.error || "Transmission failed");
+    if (!res.ok) throw new Error(data.error || t("radio.linkFailure"));
     if (state.sessionId !== turnSession) return;
 
     const said = transcript || data.transcript || data.playerText || "";
     if (silent) {
-      addLog({ type: "sys", text: "NO REPLY · LET THE OPERATOR CLOSE THE NET" });
+      addLog({ type: "sys", text: t("radio.noReplySent") });
     } else {
-      if (said) addLog({ type: "me", who: "You", text: said });
+      if (said) addLog({ type: "me", who: t("radio.you"), text: said });
       noteProtocol(data.analysis);
     }
 
     if (data.reply) {
-      setRadioStatus("RECEIVING", "rx");
+      setRadioStatus("radio.rx", "rx");
+      setNow(state.mission.operatorCallsign || "OPERATOR", interpolateText(data.reply));
       addLog({
         type: "op",
         who: state.mission.operatorCallsign || "OPERATOR",
@@ -1773,7 +1861,7 @@ async function sendTurn({ text = "", audioBase64 = null, silent = false } = {}) 
       });
       setLatency(data.timing || null);
       await speakOperator({ audio: data.audio, text: interpolateText(data.reply) });
-      setRadioStatus("NET OPEN");
+      setRadioStatus("radio.netOpen");
     }
 
     if (state.mode === "tutorial") advanceTutorial(data);
@@ -1800,6 +1888,12 @@ async function sendTurn({ text = "", audioBase64 = null, silent = false } = {}) 
     if (data.debrief) {
       state.lastDebrief = data.debrief;
     }
+    if (data.complete && !data.failed && state.mission) {
+      markDone(state.mission.id);
+      state.mission.done = true;
+      const listed = state.missions.find((m) => m.id === state.mission.id);
+      if (listed) listed.done = true;
+    }
 
     effectsForTurn();
     if (state.dashboardOpen) renderDashboard({ preserveScroll: true });
@@ -1807,21 +1901,15 @@ async function sendTurn({ text = "", audioBase64 = null, silent = false } = {}) 
     if (data.debrief && (!data.failed || data.restartRequired)) {
       showDebrief(data.debrief);
     } else if (data.complete && !data.debrief) {
-      addLog({
-        type: "sys",
-        text: "Mission complete — open BRIEF for your instructions and debrief",
-      });
+      addLog({ type: "sys", text: t("radio.completeNoDebrief") });
     }
   } catch (err) {
-    addLog({
-      type: "sys",
-      text: String(err.message || "Link failure — check the connection").toUpperCase(),
-    });
-    setRadioStatus("NET OPEN");
+    addLog({ type: "sys", text: err.message || t("radio.linkFailure") });
+    setRadioStatus("radio.netOpen");
   } finally {
     state.busy = false;
     $("ptt").disabled = Boolean(state.restartRequired);
-    if (!state.restartRequired) setRadioStatus("NET OPEN");
+    if (!state.restartRequired) setRadioStatus("radio.netOpen");
   }
 }
 
@@ -1891,35 +1979,35 @@ function advanceTutorial(data) {
   renderTutorial();
 }
 
-function tutorialStepBlock(step, index, total) {
+function tutorialStepBlock(step) {
   if (!step) return "";
   const noReply = /^\s*no reply\b/i.test(String(step.expectedReply || ""));
   return `<div class="tutstep">
-      <div class="tutmeta">
-        <span class="tutlabel">STEP ${index + 1}${total ? ` OF ${total}` : ""}</span>
-        <span class="tuthinttag">READ FIRST</span>
-      </div>
-      <div class="tutrow">
-        <span class="tutkey">ON THE NET</span>
-        <p class="tutradio mono">${esc(interpolateText(step.radioMessage))}</p>
-      </div>
-      <div class="tutrow">
-        <span class="tutkey">WHY</span>
-        <p>${esc(interpolateText(step.explanation))}</p>
-      </div>
-      <div class="tutrow model">
-        <span class="tutkey">MODEL REPLY</span>
-        <p class="mono">${esc(interpolateText(step.expectedReply))}</p>
-      </div>
-      <div class="tutrow hint">
-        <span class="tutkey">HINT</span>
-        <p>${esc(interpolateText(step.hint))}</p>
+      <div class="tutrow first">
+        <p class="tutradio">${esc(interpolateText(step.radioMessage))}</p>
       </div>
       ${
         noReply
+          ? ""
+          : `<div class="tutrow model" role="note" aria-label="${esc(t("tut.model"))}">
+              <p>${esc(interpolateText(step.expectedReply))}</p>
+            </div>`
+      }
+      <div class="tutrow">
+        <p>${esc(interpolateText(step.explanation))}</p>
+      </div>
+      ${
+        step.hint
+          ? `<div class="tutrow hint">
+              <p><strong>${esc(t("tut.hint"))}:</strong> ${esc(interpolateText(step.hint))}</p>
+            </div>`
+          : ""
+      }
+      ${
+        noReply
           ? `<div class="tutnoreply">
-              <p class="pnote">You do not key the microphone on this step.</p>
-              <button type="button" class="tutbutton" data-tut-silence>NO REPLY · CLOSE THE NET</button>
+              <p class="pnote">${esc(t("tut.noKey"))}</p>
+              <button type="button" class="tutbutton" data-tut-silence>${esc(t("tut.noReply"))}</button>
             </div>`
           : ""
       }
@@ -1930,21 +2018,21 @@ function tutorialFeedbackBlock(feedback) {
   if (!feedback) return "";
   const status =
     typeof feedback.matched === "boolean"
-      ? `<span class="tutstatus ${feedback.matched ? "ok" : "bad"}">${
-          feedback.matched ? "CORRECT" : "TRY AGAIN"
-        }</span>`
+      ? `<span class="tutstatus ${feedback.matched ? "ok" : "bad"}">${esc(
+          t(feedback.matched ? "tut.correct" : "tut.again"),
+        )}</span>`
       : "";
   return `<div class="tutfeedback">
       <div class="tutfeedbackhead">
-        <span class="tutkey">AFTER YOUR REPLY</span>
+        <span class="tutkey">${esc(t("tut.after"))}</span>
         ${status}
       </div>
       <p>${esc(interpolateText(feedback.explanation || ""))}</p>
       ${
         feedback.expectedReply
           ? `<div class="tutmodel">
-              <span class="tutkey">EXPECTED REPLY</span>
-              <p class="mono">${esc(interpolateText(feedback.expectedReply))}</p>
+              <span class="tutkey">${esc(t("tut.expected"))}</span>
+              <p>${esc(interpolateText(feedback.expectedReply))}</p>
             </div>`
           : ""
       }
@@ -1957,15 +2045,11 @@ function tutorialDashboardHtml() {
   if (!step && !feedback) return "";
   const complete = !step && total > 0 && index >= total;
   return `<section class="section">
-      <span class="lbl">Tutorial</span>
+      <h2>${esc(t("tut.title"))}</h2>
       <div class="tutdash">
         ${tutorialFeedbackBlock(feedback)}
         ${tutorialStepBlock(step, index, total)}
-        ${
-          complete
-            ? `<p class="pnote">Tutorial complete. The operator will keep the net open until the mission is closed.</p>`
-            : ""
-        }
+        ${complete ? `<p class="pnote">${esc(t("tut.complete"))}</p>` : ""}
       </div>
     </section>`;
 }
@@ -1986,14 +2070,15 @@ function renderTutorial() {
   }
 
   const complete = !step && total > 0 && index >= total;
+  if (total) {
+    $("modeChip").textContent =
+      `${modeMetaLabel(state.mode)} ${Math.min(index + 1, total)}/${total}`;
+  }
+  renderLegend();
   card.innerHTML = `
     ${tutorialFeedbackBlock(feedback)}
     ${tutorialStepBlock(step, index, total)}
-    ${
-      complete
-        ? `<div class="tutcomplete">Tutorial complete. Keep the net discipline to the end.</div>`
-        : ""
-    }`;
+    ${complete ? `<div class="tutcomplete">${esc(t("tut.complete"))}</div>` : ""}`;
   card.classList.remove("hidden");
   bindTutorialActions(card);
 }
@@ -2027,17 +2112,15 @@ function renderMasterPanel() {
 
   panel.innerHTML = `
     <div class="masterhead">
-      <span>${restart ? "RESTART REQUIRED" : "FORMAT CORRECTION"}</span>
-      <span class="mastertag">MASTER</span>
+      <span>${esc(t(restart ? "master.restart" : "master.correction"))}</span>
     </div>
     ${
       failure
         ? `<div class="masterrows">
-            <div><span>EXPECTED</span><p class="mono">${esc(interpolateText(failure.expected) || "—")}</p></div>
-            <div><span>YOU SAID</span><p class="mono">${esc(interpolateText(failure.actual) || "—")}</p></div>
-            <div><span>WHY</span><p>${esc(
-              interpolateText(failure.reason) ||
-                "The transmission did not match the strict format.",
+            <div><span>${esc(t("master.expected"))}</span><p class="tx">${esc(interpolateText(failure.expected) || "—")}</p></div>
+            <div><span>${esc(t("master.said"))}</span><p class="tx">${esc(interpolateText(failure.actual) || "—")}</p></div>
+            <div><span>${esc(t("master.why"))}</span><p>${esc(
+              interpolateText(failure.reason) || t("master.defaultWhy"),
             )}</p></div>
           </div>`
         : ""
@@ -2051,13 +2134,13 @@ function renderMasterPanel() {
     }
     ${
       restart
-        ? `<button class="primary" id="restartBtn" type="button">RESTART MISSION</button>`
+        ? `<button class="primary" id="restartBtn" type="button">${esc(t("master.restartBtn"))}</button>`
         : ""
     }`;
   panel.classList.remove("hidden");
 
   if (restart) {
-    setRadioStatus("RESTART REQUIRED", "wait");
+    setRadioStatus("radio.restart", "wait");
     $("restartBtn").onclick = () => restartSession();
   }
 }
@@ -2074,7 +2157,7 @@ async function restartSession() {
       },
     );
     const data = await readJson(res);
-    if (!res.ok) throw new Error(data.error || "Could not restart the mission");
+    if (!res.ok) throw new Error(data.error || t("radio.linkFailure"));
 
     if (data.sessionId) state.sessionId = data.sessionId;
     if (data.mode) state.mode = data.mode;
@@ -2104,28 +2187,23 @@ async function restartSession() {
 
     $("log").innerHTML = "";
     setLatency(null);
+    setNow("", "");
     renderMasterPanel();
     addLog({
       type: "sys",
-      text:
-        state.mode === "master" ? "MISSION RESTARTED · STRICT FORMAT" : "NET REOPENED",
+      text: t(state.mode === "master" ? "radio.restarted" : "radio.reopened"),
     });
     if (data.firstMessage) {
-      if (state.mode === "tutorial") {
-        addLog({ type: "sys", text: "TUTORIAL · READ THE GUIDANCE ABOVE" });
-      } else {
+      if (state.mode !== "tutorial") {
         logOperatorOpening(data.firstMessage);
       }
     }
     renderTutorial();
     if (state.dashboardOpen) renderDashboard();
     $("ptt").disabled = false;
-    setRadioStatus("NET OPEN");
+    setRadioStatus("radio.netOpen");
   } catch (err) {
-    addLog({
-      type: "sys",
-      text: String(err.message || "Could not restart the mission").toUpperCase(),
-    });
+    addLog({ type: "sys", text: err.message || t("radio.linkFailure") });
   }
 }
 
@@ -2137,24 +2215,23 @@ function buildDashboardHtml() {
 
   return `
     <div class="dashmission">
-      <span class="dashkick">MISSION ${pad(m.order)}</span>
-      <h3>${esc(m.title)}<span class="vchip">${esc(modeMetaLabel(state.mode))}</span></h3>
-      <p class="pnote dash-overview">${esc(interpolateText(m.briefing.overview))}</p>
+      <h3>${esc(m.title)}</h3>
+      <p class="pnote">${esc(interpolateText(m.briefing.overview))}</p>
     </div>
-    ${planHtml()}
     ${state.mode === "tutorial" ? tutorialDashboardHtml() : ""}
     ${variablesHtml(
       state.packet?.variables || state.packet?.intel || m.variables,
-      "Your packet",
+      t("packet.title"),
       state.packet?.intel?.note || "",
     )}
-    ${expectHtml()}
-    ${examplesHtml()}
-    ${environmentHtml(state.environment || m.environment, "Conditions")}
+    ${planHtml()}
     ${prowordsHtml()}
+    ${expectHtml()}
+    ${examplesHtml({ all: true })}
+    ${environmentHtml(state.environment || m.environment)}
     ${voiceSectionHtml("dashVoice")}
     <section class="section">
-      <span class="lbl">Volume</span>
+      <label class="lbl" for="vol">${esc(t("radio.volume"))}</label>
       <div class="volrow">
         <input id="vol" type="range" min="0" max="1" step="0.01"
                value="${localStorage.getItem("pb-vol") || 0.85}">
@@ -2188,7 +2265,8 @@ function openDashboard() {
   const drawer = $("dashboard");
   drawer.classList.remove("hidden");
   drawer.setAttribute("aria-hidden", "false");
-  $("sideTab").textContent = "CLOSE";
+  $("sideTabLabel").dataset.i18n = "radio.closeBrief";
+  $("sideTabLabel").textContent = t("radio.closeBrief");
   $("sideTab").setAttribute("aria-expanded", "true");
   renderDashboard();
   renderTutorial();
@@ -2201,9 +2279,21 @@ function closeDashboard() {
     drawer.classList.add("hidden");
     drawer.setAttribute("aria-hidden", "true");
   }
-  $("sideTab").textContent = "BRIEF";
+  $("sideTabLabel").dataset.i18n = "radio.brief";
+  $("sideTabLabel").textContent = t("radio.brief");
   $("sideTab").setAttribute("aria-expanded", "false");
   renderTutorial();
+}
+
+function openTypeForm() {
+  $("typeForm").classList.remove("hidden");
+  $("typeToggle").setAttribute("aria-expanded", "true");
+  $("typeInput").focus();
+}
+
+function closeTypeForm() {
+  $("typeForm").classList.add("hidden");
+  $("typeToggle").setAttribute("aria-expanded", "false");
 }
 
 function toggleDashboard() {
@@ -2215,11 +2305,9 @@ function toggleDashboard() {
 
 function showDebrief(data = state.lastDebrief) {
   if (!data) {
-    modal(
-      "AFTER ACTION",
-      `<p class="pnote" style="margin-top:0">No debrief has been filed yet. When the operator closes the net, the after-action report appears here.</p>`,
-      [{ label: "CLOSE", primary: true }],
-    );
+    modal(t("debrief.title"), `<p>${esc(t("debrief.none"))}</p>`, [
+      { label: t("modal.close"), primary: true },
+    ]);
     return;
   }
 
@@ -2227,10 +2315,10 @@ function showDebrief(data = state.lastDebrief) {
   const failure = state.masterFailure;
 
   const html = `
-    <div class="debrieftext">${esc(interpolateText(data.summary || "Mission closed."))}</div>
+    <div class="debrieftext">${esc(interpolateText(data.summary || t("debrief.closed")))}</div>
     ${
       mistakes.length
-        ? `<span class="lbl">Exact mistakes</span>
+        ? `<span class="lbl">${esc(t("debrief.mistakes"))}</span>
            <ul class="statlist">${mistakes
              .map((item) => `<li class="bad">${esc(interpolateText(item))}</li>`)
              .join("")}</ul>`
@@ -2238,30 +2326,34 @@ function showDebrief(data = state.lastDebrief) {
     }
     ${
       failure
-        ? `<span class="lbl">Last format check</span>
+        ? `<span class="lbl">${esc(t("debrief.lastCheck"))}</span>
            <div class="failurebox">
-             <div><span>EXPECTED</span><p class="mono">${esc(
+             <div><span>${esc(t("master.expected"))}</span><p class="tx">${esc(
                interpolateText(failure.expected) || "—",
              )}</p></div>
-             <div><span>YOU SAID</span><p class="mono">${esc(
+             <div><span>${esc(t("master.said"))}</span><p class="tx">${esc(
                interpolateText(failure.actual) || "—",
              )}</p></div>
-             <div><span>WHY</span><p>${esc(interpolateText(failure.reason) || "")}</p></div>
+             <div><span>${esc(t("master.why"))}</span><p>${esc(interpolateText(failure.reason) || "")}</p></div>
            </div>`
         : ""
     }
     ${
       state.mode === "master"
-        ? `<p class="pnote">Master runs are judged on the exact format: ${esc(
-            state.mission?.modes?.master?.strictFormat || "CALLSIGN + PROWORD + READBACK",
-          )}.</p>`
+        ? `<p class="pnote">${esc(
+            t("master.judged", {
+              format:
+                state.mission?.modes?.master?.strictFormat ||
+                "CALLSIGN + PROWORD + READBACK",
+            }),
+          )}</p>`
         : ""
     }`;
 
-  modal("AFTER ACTION", html, [
-    { label: "MISSIONS", onClick: () => backToMissions() },
+  modal(t("debrief.title"), html, [
+    { label: t("debrief.missions"), onClick: () => backToMissions() },
     {
-      label: state.mode === "master" ? "RESTART MISSION" : "RUN AGAIN",
+      label: t(state.mode === "master" ? "master.restartBtn" : "debrief.again"),
       primary: true,
       onClick: () => restartSession(),
     },
@@ -2293,6 +2385,8 @@ function backToMissions() {
   state.locked = false;
   state.environment = null;
   applyEnvironment({});
+  closeTypeForm();
+  ensureMap();
   show("viewMissions");
   requestAnimationFrame(() => map?.resize());
 }
@@ -2347,7 +2441,75 @@ function bindPTT() {
   });
 }
 
+function confirmEnd() {
+  modal(t("modal.endTitle"), `<p>${esc(t("modal.endBody"))}</p>`, [
+    { label: t("modal.stay") },
+    { label: t("modal.end"), primary: true, onClick: () => backToMissions() },
+  ]);
+}
+
+/* ---------------------------------------------------------- theme, lang */
+
+function currentTheme() {
+  const set = document.documentElement.dataset.theme;
+  if (set === "light" || set === "dark") return set;
+  return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function syncThemeButton() {
+  $("themeBtn").setAttribute(
+    "aria-label",
+    t(currentTheme() === "dark" ? "app.theme.light" : "app.theme.dark"),
+  );
+}
+
+function toggleTheme() {
+  const next = currentTheme() === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  try {
+    localStorage.setItem("pb-theme", next);
+  } catch {
+    /* storage may be blocked */
+  }
+  syncThemeButton();
+}
+
+function syncLangButton() {
+  const other = getLang() === "lv" ? "EN" : "LV";
+  $("langBtn").textContent = other;
+  $("langBtn").setAttribute("aria-label", t("app.lang"));
+}
+
+/** Switch language and redraw whatever is on screen. */
+function toggleLang() {
+  setLang(getLang() === "lv" ? "en" : "lv");
+  syncLangButton();
+  syncThemeButton();
+  map?.relabel();
+  // Pack names are set when the map is built, so rebuild it in the new language.
+  loadMissions().catch(() => {});
+  if (state.view === "viewBriefing") renderBriefing();
+  if (state.view === "viewRadio") {
+    $("modeChip").textContent = modeMetaLabel(state.mode);
+    if (state.statusKey) setRadioStatus(state.statusKey, state.statusKind);
+    renderEnvChip();
+    renderTutorial();
+    renderMasterPanel();
+    if (state.dashboardOpen) renderDashboard({ preserveScroll: true });
+  }
+}
+
 async function boot() {
+  applyStatic();
+  syncLangButton();
+  syncThemeButton();
+  $("themeBtn").onclick = toggleTheme;
+  $("langBtn").onclick = toggleLang;
+  matchMedia("(prefers-color-scheme: dark)").addEventListener?.(
+    "change",
+    syncThemeButton,
+  );
+
   bindPTT();
   await loadMissions();
 
@@ -2355,18 +2517,19 @@ async function boot() {
   $("dashClose").onclick = closeDashboard;
 
   $("debriefBtn").onclick = () => showDebrief();
-  $("exitBtn").onclick = () => {
-    modal("END MISSION", "Leave this net and go back to the mission list?", [
-      { label: "STAY" },
-      { label: "END", primary: true, onClick: () => backToMissions() },
-    ]);
-  };
+  $("exitBtn").onclick = confirmEnd;
 
   $("typeToggle").onclick = () => {
-    const form = $("typeForm");
-    form.classList.toggle("hidden");
-    if (!form.classList.contains("hidden")) $("typeInput").focus();
+    if ($("typeForm").classList.contains("hidden")) openTypeForm();
+    else closeTypeForm();
   };
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !$("overlay").classList.contains("hidden")) closeModal();
+  });
+  $("overlay").addEventListener("click", (e) => {
+    if (e.target === $("overlay")) closeModal();
+  });
 
   $("typeForm").onsubmit = (e) => {
     e.preventDefault();
@@ -2376,21 +2539,11 @@ async function boot() {
     sendTurn({ text: value });
   };
 
-  $("briefBack").onclick = () => {
-    if (state.preparing) return;
-    show("viewMissions");
-  };
   $("idBtn").onclick = openCallsignEditor;
   $("back").onclick = () => {
     if (state.preparing) return;
-    if (!$("viewRadio").classList.contains("hidden")) {
-      modal("END MISSION", "Leave this net and go back to the mission list?", [
-        { label: "STAY" },
-        { label: "END", primary: true, onClick: () => backToMissions() },
-      ]);
-    } else {
-      show("viewMissions");
-    }
+    if (!$("viewRadio").classList.contains("hidden")) confirmEnd();
+    else show("viewMissions");
   };
 
   // Loading the FX module is optional: the radio must work without it.
@@ -2400,7 +2553,7 @@ async function boot() {
     const health = await fetch("/api/health").then((r) => r.json());
     setLink(true);
     if (!health.stt && !recognitionCtor()) {
-      addLog({ type: "sys", text: "Voice input unavailable — use TYPE" });
+      addLog({ type: "sys", text: t("radio.noVoice") });
     }
   } catch {
     setLink(false);
@@ -2418,7 +2571,7 @@ async function boot() {
   }
 }
 
-boot().catch((err) => showFatal(err, "The app could not start."));
+boot().catch((err) => showFatal(err, t("fatal.title")));
 
 // Debug surface for the screenshot harness.
 window.PB = {

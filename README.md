@@ -90,6 +90,24 @@ route lives in Caddy's runtime config (its Caddyfile is not writable by this
 account). It talks to the admin API over plain HTTP — Node's `fetch` adds an
 `Origin` header that Caddy rejects with 403.
 
+## Interface
+
+- **Light and dark.** The page follows the phone setting; the sun/moon button in
+  the header overrides it and the choice is saved on the device (`pb-theme`).
+- **English and Latvian.** The LV/EN button switches the interface; the choice is
+  saved (`pb-lang`) and defaults to the browser language. Strings live in
+  `public/i18n.js`. Radio procedure stays in English, and mission text comes
+  from `missions/*.json`, which is English only for now.
+- **The look** is a 1:50 000 map sheet: neatline, grid margin, map lettering
+  (Barlow Condensed, self-hosted in `public/fonts/`, OFL). Product facts are in
+  `PRODUCT.md`; the design direction is in `.impeccable/surfaces/`.
+- **The walkie-talkie** (`public/assets/handset.png`) is a generated
+  illustration; its prompt is embedded in the PNG. Its screen, LED and side key
+  are positioned over the artwork in `styles.css` (`.hs-lcd`, `.hs-led`,
+  `.hs-key`); regenerate them together if the image changes.
+- Finished missions are remembered on the device (`pb-done`) and filled in on
+  the map.
+
 ## Caching and Safari
 
 There is no build step, so the server stamps the asset URLs with a hash of the
@@ -179,7 +197,9 @@ server/lib/sessions.mjs       session state, protocol metrics, scoring
 prompts/radio-operator.md     THE ROLE SPEC — the actual product
 missions/*.json               base situation + drill/live variants + map point
 public/                       map, missions, briefing, radio UI, audio DSP
-public/map.js                 pan/zoom camera, multi-pack pins, pack expansion
+public/map.js                 pan/zoom camera, multi-pack pins, pack expansion, grid margin
+public/i18n.js                interface strings, English and Latvian
+public/assets/, public/fonts/ handset illustration, Barlow Condensed
 public/effects.js             rain, fire, bombs, weak signal, static, stutter
 public/geo/baltics.json       Latvia + neighbours (built by scripts/build-geo.mjs)
 bin/whisper/                  whisper.cpp v1.7.6 (prebuilt, BLAS)

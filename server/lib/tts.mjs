@@ -623,11 +623,17 @@ export async function warmCache() {
       }
     }
   }
-  // Exercise the socket once so the first real transmission is not paying
-  // for the websocket handshake. Cached phrases alone would skip this.
-  try {
-    await edgeSynthesize("ROGER, OVER.", DEFAULT_VOICE);
-  } catch (err) {
-    console.warn("[tts] warm connection failed:", err.message);
+  // Open one socket per voice so no first transmission pays the handshake
+  // (about 7 s cold). Cached phrases alone never open a connection.
+  const voices = new Set([
+    DEFAULT_VOICE,
+    ...VOICE_PRESET_IDS.map((id) => VOICE_PRESETS[id].voice),
+  ]);
+  for (const voice of voices) {
+    try {
+      await edgeSynthesize("ROGER, OVER.", voice);
+    } catch (err) {
+      console.warn("[tts] warm connection failed:", voice, err.message);
+    }
   }
 }

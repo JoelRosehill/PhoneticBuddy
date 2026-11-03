@@ -20,3 +20,10 @@ outputs/
 # Other tools' local state
 .phone/
 .opencode/
+
+# Impeccable design skill (local install)
+.claude/skills/impeccable/
+.claude/agents/impeccable-*
+.impeccable/*
+!.impeccable/surfaces/
+!.impeccable/design.json

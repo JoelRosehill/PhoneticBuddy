@@ -13,6 +13,8 @@ export default [
       ".phone/",
       ".opencode/",
       ".pw-browsers/",
+      ".claude/",
+      ".impeccable/",
     ],
   },
   js.configs.recommended,

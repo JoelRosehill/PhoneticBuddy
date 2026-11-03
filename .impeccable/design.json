@@ -1,0 +1,1046 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-03T21:49:19+00:00",
+  "title": "Design System: PhoneticBuddy",
+  "extensions": {
+    "colorMeta": {
+      "paper": {
+        "role": "neutral",
+        "displayName": "Map Paper",
+        "theme": "light",
+        "canonical": "#eef0ea",
+        "oklch": "oklch(95.2% 0.008 122)",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#252523",
+          "#41433f",
+          "#60625d",
+          "#81837e",
+          "#a4a6a1",
+          "#c8cac6",
+          "#eeefec"
+        ]
+      },
+      "sheet": {
+        "role": "neutral",
+        "displayName": "Sheet White",
+        "theme": "light",
+        "canonical": "#f8f9f5",
+        "oklch": "oklch(98.0% 0.005 118)",
+        "tonalRamp": [
+          "#0b0b0a",
+          "#252523",
+          "#424240",
+          "#61625e",
+          "#82837f",
+          "#a5a5a2",
+          "#c9c9c7",
+          "#eeefed"
+        ]
+      },
+      "ink": {
+        "role": "primary",
+        "displayName": "Map Ink",
+        "theme": "light",
+        "canonical": "#1c2321",
+        "oklch": "oklch(24.8% 0.011 176)",
+        "tonalRamp": [
+          "#090c0b",
+          "#222625",
+          "#3e4342",
+          "#5c6361",
+          "#7c8482",
+          "#a0a7a5",
+          "#c5cbc9",
+          "#ebf0ee"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Secondary Ink",
+        "theme": "light",
+        "canonical": "#464f4b",
+        "oklch": "oklch(41.8% 0.013 167)",
+        "tonalRamp": [
+          "#090c0b",
+          "#212624",
+          "#3d4441",
+          "#5b6460",
+          "#7c8581",
+          "#9fa7a4",
+          "#c4cbc8",
+          "#ebf0ed"
+        ]
+      },
+      "ink-3": {
+        "role": "neutral",
+        "displayName": "Tertiary Ink",
+        "theme": "light",
+        "canonical": "#5f6864",
+        "oklch": "oklch(50.8% 0.013 167)",
+        "tonalRamp": [
+          "#090c0b",
+          "#212624",
+          "#3d4441",
+          "#5b6360",
+          "#7c8581",
+          "#9fa7a4",
+          "#c4cbc8",
+          "#ebf0ed"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "theme": "light",
+        "canonical": "#cdd2ca",
+        "oklch": "oklch(85.8% 0.012 133)",
+        "tonalRamp": [
+          "#0a0c09",
+          "#242622",
+          "#40433e",
+          "#5f635c",
+          "#80847d",
+          "#a3a6a0",
+          "#c7cac5",
+          "#edefeb"
+        ]
+      },
+      "rule-soft": {
+        "role": "neutral",
+        "displayName": "Soft Rule",
+        "theme": "light",
+        "canonical": "#dfe3dc",
+        "oklch": "oklch(91.1% 0.010 131)",
+        "tonalRamp": [
+          "#0a0c09",
+          "#242622",
+          "#40433e",
+          "#5f625d",
+          "#80847e",
+          "#a3a6a1",
+          "#c7cac6",
+          "#edefec"
+        ]
+      },
+      "grid": {
+        "role": "secondary",
+        "displayName": "Grid Blue",
+        "theme": "light",
+        "canonical": "#2f6f9f",
+        "oklch": "oklch(52.3% 0.100 244)",
+        "tonalRamp": [
+          "#000c1e",
+          "#012741",
+          "#164668",
+          "#2c6692",
+          "#4f88b6",
+          "#7babd3",
+          "#a7cef0",
+          "#d4f3ff"
+        ]
+      },
+      "water": {
+        "role": "secondary",
+        "displayName": "Water",
+        "theme": "light",
+        "canonical": "#d4e4ec",
+        "oklch": "oklch(90.9% 0.020 229)",
+        "tonalRamp": [
+          "#070c0f",
+          "#1f262a",
+          "#3a4449",
+          "#57646a",
+          "#77858b",
+          "#9ba7ad",
+          "#c1cbd0",
+          "#e8f0f4"
+        ]
+      },
+      "water-line": {
+        "role": "secondary",
+        "displayName": "Water Line",
+        "theme": "light",
+        "canonical": "#6e9dbd",
+        "oklch": "oklch(67.4% 0.069 239)",
+        "tonalRamp": [
+          "#000d18",
+          "#0e2838",
+          "#24465c",
+          "#3d6682",
+          "#5d88a5",
+          "#86aac4",
+          "#b0cee3",
+          "#dbf2ff"
+        ]
+      },
+      "veg": {
+        "role": "tertiary",
+        "displayName": "Vegetation Green",
+        "theme": "light",
+        "canonical": "#dce8d0",
+        "oklch": "oklch(91.5% 0.034 129)",
+        "tonalRamp": [
+          "#090d06",
+          "#22271c",
+          "#3e4536",
+          "#5c6552",
+          "#7c8672",
+          "#a0a997",
+          "#c5ccbd",
+          "#ebf1e5"
+        ]
+      },
+      "veg-line": {
+        "role": "tertiary",
+        "displayName": "Vegetation Line",
+        "theme": "light",
+        "canonical": "#5d8a52",
+        "oklch": "oklch(58.6% 0.096 140)",
+        "tonalRamp": [
+          "#020f00",
+          "#142c0d",
+          "#2b4b23",
+          "#456d3b",
+          "#668f5c",
+          "#8db184",
+          "#b5d3ae",
+          "#dff7d9"
+        ]
+      },
+      "land": {
+        "role": "neutral",
+        "displayName": "Neighbour Land",
+        "theme": "light",
+        "canonical": "#f4f4ee",
+        "oklch": "oklch(96.5% 0.008 107)",
+        "tonalRamp": [
+          "#0b0b09",
+          "#252522",
+          "#42423e",
+          "#62615d",
+          "#83837e",
+          "#a5a5a1",
+          "#c9c9c6",
+          "#efefec"
+        ]
+      },
+      "land-line": {
+        "role": "neutral",
+        "displayName": "Neighbour Border",
+        "theme": "light",
+        "canonical": "#a9ada4",
+        "oklch": "oklch(74.2% 0.013 126)",
+        "tonalRamp": [
+          "#0a0c09",
+          "#242621",
+          "#40433d",
+          "#5f635b",
+          "#80847c",
+          "#a3a69f",
+          "#c8cac4",
+          "#edefeb"
+        ]
+      },
+      "contour": {
+        "role": "tertiary",
+        "displayName": "Contour Brown",
+        "theme": "light",
+        "canonical": "#8a5a2b",
+        "oklch": "oklch(51.1% 0.089 63)",
+        "tonalRamp": [
+          "#170600",
+          "#381e03",
+          "#5c3916",
+          "#82562c",
+          "#a6774d",
+          "#c59c78",
+          "#e4c2a4",
+          "#ffe9d1"
+        ]
+      },
+      "contour-soft": {
+        "role": "tertiary",
+        "displayName": "Contour Tint",
+        "theme": "light",
+        "canonical": "rgba(138, 90, 43, 0.12)",
+        "note": "Translucent tint of its parent hue; no ramp."
+      },
+      "friend": {
+        "role": "secondary",
+        "displayName": "Friendly Blue",
+        "theme": "light",
+        "canonical": "#2a6797",
+        "oklch": "oklch(49.7% 0.099 246)",
+        "tonalRamp": [
+          "#000c1e",
+          "#032741",
+          "#184568",
+          "#2f6692",
+          "#5188b6",
+          "#7caad3",
+          "#a8cef0",
+          "#d5f3ff"
+        ]
+      },
+      "friend-soft": {
+        "role": "secondary",
+        "displayName": "Friendly Tint",
+        "theme": "light",
+        "canonical": "rgba(42, 103, 151, 0.1)",
+        "note": "Translucent tint of its parent hue; no ramp."
+      },
+      "red": {
+        "role": "tertiary",
+        "displayName": "Annotation Red",
+        "theme": "light",
+        "canonical": "#c23a2a",
+        "oklch": "oklch(54.8% 0.175 30)",
+        "tonalRamp": [
+          "#250000",
+          "#4e0000",
+          "#7b150b",
+          "#aa2e20",
+          "#d25443",
+          "#ee8170",
+          "#ffad9e",
+          "#ffdacc"
+        ]
+      },
+      "red-soft": {
+        "role": "tertiary",
+        "displayName": "Annotation Tint",
+        "theme": "light",
+        "canonical": "rgba(194, 58, 42, 0.09)",
+        "note": "Translucent tint of its parent hue; no ramp."
+      },
+      "ok": {
+        "role": "tertiary",
+        "displayName": "Signal Green",
+        "theme": "light",
+        "canonical": "#357345",
+        "oklch": "oklch(50.2% 0.097 150)",
+        "tonalRamp": [
+          "#001002",
+          "#092d14",
+          "#1f4d2b",
+          "#376f45",
+          "#599265",
+          "#83b38c",
+          "#add5b4",
+          "#d9f8de"
+        ]
+      },
+      "ok-soft": {
+        "role": "tertiary",
+        "displayName": "Signal Tint",
+        "theme": "light",
+        "canonical": "rgba(53, 115, 69, 0.1)",
+        "note": "Translucent tint of its parent hue; no ramp."
+      },
+      "scrim": {
+        "role": "neutral",
+        "displayName": "Scrim",
+        "theme": "light",
+        "canonical": "rgba(28, 35, 33, 0.42)",
+        "note": "Translucent tint of its parent hue; no ramp."
+      },
+      "paper-night": {
+        "role": "neutral",
+        "displayName": "Map Paper (Night)",
+        "theme": "dark",
+        "canonical": "#11171a",
+        "oklch": "oklch(20.0% 0.011 230)",
+        "tonalRamp": [
+          "#090c0d",
+          "#222628",
+          "#3e4346",
+          "#5c6266",
+          "#7c8487",
+          "#a0a6a9",
+          "#c5cacd",
+          "#ebeff1"
+        ]
+      },
+      "sheet-night": {
+        "role": "neutral",
+        "displayName": "Sheet White (Night)",
+        "theme": "dark",
+        "canonical": "#182024",
+        "oklch": "oklch(23.7% 0.014 230)",
+        "tonalRamp": [
+          "#080c0d",
+          "#212629",
+          "#3c4347",
+          "#5a6367",
+          "#7b8489",
+          "#9ea6ab",
+          "#c4cace",
+          "#eaeff2"
+        ]
+      },
+      "ink-night": {
+        "role": "primary",
+        "displayName": "Map Ink (Night)",
+        "theme": "dark",
+        "canonical": "#e5e9e3",
+        "oklch": "oklch(92.9% 0.009 135)",
+        "tonalRamp": [
+          "#0a0c0a",
+          "#242623",
+          "#40433f",
+          "#5f625e",
+          "#80837e",
+          "#a3a6a2",
+          "#c7cac6",
+          "#edefec"
+        ]
+      },
+      "ink-2-night": {
+        "role": "neutral",
+        "displayName": "Secondary Ink (Night)",
+        "theme": "dark",
+        "canonical": "#b3bcb6",
+        "oklch": "oklch(78.6% 0.013 157)",
+        "tonalRamp": [
+          "#090c0a",
+          "#222623",
+          "#3e4440",
+          "#5c635e",
+          "#7d857f",
+          "#a0a7a2",
+          "#c5cbc7",
+          "#ebf0ed"
+        ]
+      },
+      "ink-3-night": {
+        "role": "neutral",
+        "displayName": "Tertiary Ink (Night)",
+        "theme": "dark",
+        "canonical": "#8f9a94",
+        "oklch": "oklch(67.6% 0.015 162)",
+        "tonalRamp": [
+          "#080c0a",
+          "#212724",
+          "#3d4440",
+          "#5a645f",
+          "#7b8580",
+          "#9fa7a3",
+          "#c4cbc7",
+          "#eaf0ed"
+        ]
+      },
+      "rule-night": {
+        "role": "neutral",
+        "displayName": "Rule (Night)",
+        "theme": "dark",
+        "canonical": "#2c373b",
+        "oklch": "oklch(32.8% 0.016 222)",
+        "tonalRamp": [
+          "#080c0e",
+          "#202629",
+          "#3b4447",
+          "#586367",
+          "#798589",
+          "#9da7ab",
+          "#c2cbce",
+          "#e9f0f2"
+        ]
+      },
+      "rule-soft-night": {
+        "role": "neutral",
+        "displayName": "Soft Rule (Night)",
+        "theme": "dark",
+        "canonical": "#222c30",
+        "oklch": "oklch(28.5% 0.016 224)",
+        "tonalRamp": [
+          "#080c0e",
+          "#202629",
+          "#3b4447",
+          "#596367",
+          "#7a8489",
+          "#9da7ab",
+          "#c3cbce",
+          "#e9f0f2"
+        ]
+      },
+      "grid-night": {
+        "role": "secondary",
+        "displayName": "Grid Blue (Night)",
+        "theme": "dark",
+        "canonical": "#6da8d1",
+        "oklch": "oklch(70.7% 0.086 240)",
+        "tonalRamp": [
+          "#000d1b",
+          "#05283d",
+          "#1b4662",
+          "#32678a",
+          "#5389ad",
+          "#7eabcb",
+          "#aacfea",
+          "#d6f3ff"
+        ]
+      },
+      "water-night": {
+        "role": "secondary",
+        "displayName": "Water (Night)",
+        "theme": "dark",
+        "canonical": "#0d1e29",
+        "oklch": "oklch(22.6% 0.031 239)",
+        "tonalRamp": [
+          "#060c11",
+          "#1c272e",
+          "#36444e",
+          "#526470",
+          "#738592",
+          "#98a8b3",
+          "#becbd5",
+          "#e6f0f8"
+        ]
+      },
+      "water-line-night": {
+        "role": "secondary",
+        "displayName": "Water Line (Night)",
+        "theme": "dark",
+        "canonical": "#3a6c8b",
+        "oklch": "oklch(51.0% 0.073 238)",
+        "tonalRamp": [
+          "#000d18",
+          "#0b2839",
+          "#21465d",
+          "#396783",
+          "#5a89a6",
+          "#84abc5",
+          "#aecee4",
+          "#d9f3ff"
+        ]
+      },
+      "veg-night": {
+        "role": "tertiary",
+        "displayName": "Vegetation Green (Night)",
+        "theme": "dark",
+        "canonical": "#1a2a21",
+        "oklch": "oklch(26.7% 0.027 159)",
+        "tonalRamp": [
+          "#070d09",
+          "#1e2822",
+          "#39463e",
+          "#55665c",
+          "#76877d",
+          "#9aa9a0",
+          "#c0cdc5",
+          "#e7f1eb"
+        ]
+      },
+      "veg-line-night": {
+        "role": "tertiary",
+        "displayName": "Vegetation Line (Night)",
+        "theme": "dark",
+        "canonical": "#4f8058",
+        "oklch": "oklch(55.4% 0.082 149)",
+        "tonalRamp": [
+          "#011003",
+          "#102c17",
+          "#284b2f",
+          "#416d49",
+          "#628f69",
+          "#8ab18f",
+          "#b3d3b7",
+          "#ddf7e0"
+        ]
+      },
+      "land-night": {
+        "role": "neutral",
+        "displayName": "Neighbour Land (Night)",
+        "theme": "dark",
+        "canonical": "#151c1f",
+        "oklch": "oklch(22.1% 0.012 226)",
+        "tonalRamp": [
+          "#090c0d",
+          "#212628",
+          "#3d4346",
+          "#5b6366",
+          "#7c8487",
+          "#9fa6a9",
+          "#c4cacd",
+          "#ebeff1"
+        ]
+      },
+      "land-line-night": {
+        "role": "neutral",
+        "displayName": "Neighbour Border (Night)",
+        "theme": "dark",
+        "canonical": "#34403f",
+        "oklch": "oklch(36.0% 0.016 190)",
+        "tonalRamp": [
+          "#080c0c",
+          "#202726",
+          "#3b4443",
+          "#586463",
+          "#798584",
+          "#9da8a7",
+          "#c2cbca",
+          "#e9f0ef"
+        ]
+      },
+      "contour-night": {
+        "role": "tertiary",
+        "displayName": "Contour Brown (Night)",
+        "theme": "dark",
+        "canonical": "#cfa06a",
+        "oklch": "oklch(73.7% 0.090 70)",
+        "tonalRamp": [
+          "#170700",
+          "#371f00",
+          "#5a3a11",
+          "#805827",
+          "#a37948",
+          "#c29e75",
+          "#e2c3a1",
+          "#ffeacf"
+        ]
+      },
+      "contour-soft-night": {
+        "role": "tertiary",
+        "displayName": "Contour Tint (Night)",
+        "theme": "dark",
+        "canonical": "rgba(207, 160, 106, 0.12)",
+        "note": "Translucent tint of its parent hue; no ramp."
+      },
+      "friend-night": {
+        "role": "secondary",
+        "displayName": "Friendly Blue (Night)",
+        "theme": "dark",
+        "canonical": "#78b2db",
+        "oklch": "oklch(73.9% 0.085 240)",
+        "tonalRamp": [
+          "#000d1b",
+          "#06283c",
+          "#1c4662",
+          "#336789",
+          "#5589ad",
+          "#7fabcb",
+          "#aacfe9",
+          "#d6f3ff"
+        ]
+      },
+      "friend-soft-night": {
+        "role": "secondary",
+        "displayName": "Friendly Tint (Night)",
+        "theme": "dark",
+        "canonical": "rgba(120, 178, 219, 0.12)",
+        "note": "Translucent tint of its parent hue; no ramp."
+      },
+      "red-night": {
+        "role": "tertiary",
+        "displayName": "Annotation Red (Night)",
+        "theme": "dark",
+        "canonical": "#f0705c",
+        "oklch": "oklch(69.4% 0.162 31)",
+        "tonalRamp": [
+          "#240000",
+          "#4b0400",
+          "#771c11",
+          "#a53526",
+          "#cc5948",
+          "#e98574",
+          "#ffb0a1",
+          "#ffdbcf"
+        ]
+      },
+      "red-soft-night": {
+        "role": "tertiary",
+        "displayName": "Annotation Tint (Night)",
+        "theme": "dark",
+        "canonical": "rgba(240, 112, 92, 0.12)",
+        "note": "Translucent tint of its parent hue; no ramp."
+      },
+      "ok-night": {
+        "role": "tertiary",
+        "displayName": "Signal Green (Night)",
+        "theme": "dark",
+        "canonical": "#7cc68b",
+        "oklch": "oklch(76.2% 0.112 150)",
+        "tonalRamp": [
+          "#001101",
+          "#022e10",
+          "#174e27",
+          "#2e7140",
+          "#519460",
+          "#7db587",
+          "#a9d7b1",
+          "#d6fadb"
+        ]
+      },
+      "ok-soft-night": {
+        "role": "tertiary",
+        "displayName": "Signal Tint (Night)",
+        "theme": "dark",
+        "canonical": "rgba(124, 198, 139, 0.12)",
+        "note": "Translucent tint of its parent hue; no ramp."
+      },
+      "scrim-night": {
+        "role": "neutral",
+        "displayName": "Scrim (Night)",
+        "theme": "dark",
+        "canonical": "rgba(4, 7, 8, 0.66)",
+        "note": "Translucent tint of its parent hue; no ramp."
+      },
+      "lcd-glass": {
+        "role": "neutral",
+        "displayName": "LCD Glass",
+        "theme": "both",
+        "canonical": "#a8b69e",
+        "oklch": "oklch(75.9% 0.037 132)",
+        "tonalRamp": [
+          "#080d06",
+          "#21281c",
+          "#3c4536",
+          "#5a6652",
+          "#7b8772",
+          "#9ea997",
+          "#c3cdbd",
+          "#eaf1e5"
+        ]
+      },
+      "lcd-ink": {
+        "role": "neutral",
+        "displayName": "LCD Ink",
+        "theme": "both",
+        "canonical": "#1f2c23",
+        "oklch": "oklch(27.8% 0.024 154)",
+        "tonalRamp": [
+          "#070d09",
+          "#1f2722",
+          "#3a453d",
+          "#58655c",
+          "#78877c",
+          "#9ca9a0",
+          "#c2ccc5",
+          "#e9f1eb"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Mission name on the briefing sheet (34px); modal titles at 26px; wordmark at 22px."
+      },
+      "headline": {
+        "displayName": "Current Transmission",
+        "purpose": "The line on the net right now, the only full-size text on the radio screen; 21px under 720px viewport height."
+      },
+      "title": {
+        "displayName": "Section Title",
+        "purpose": "Briefing section heads, field labels, callsign in the ID line."
+      },
+      "transmission": {
+        "displayName": "Transmission",
+        "purpose": "Every radio line that is not the current one: examples, packet values, auth table, model answers."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Buttons, segmented options, dock buttons, station names, map names."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Reading text in the system sans at one size, tabular figures, capped at 62ch in briefings."
+      },
+      "note": {
+        "displayName": "Note",
+        "purpose": "Metadata, key labels, hints and status chips at 12 to 14px."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Monospace for times, coordinates, ruler ticks, step and mission numbers, the handset LCD. Never words."
+      }
+    },
+    "fonts": [
+      {
+        "family": "Barlow Condensed",
+        "weights": [
+          500,
+          600,
+          700
+        ],
+        "source": "public/fonts/ (self-hosted woff2, latin + latin-ext)",
+        "license": "SIL OFL 1.1 (public/fonts/OFL.txt)"
+      }
+    ],
+    "shadows": [
+      {
+        "name": "handset-rest",
+        "value": "drop-shadow(0 10px 14px rgba(0, 0, 0, 0.28))",
+        "purpose": "CSS filter on the rendered handset at rest; the only shadow in the world."
+      },
+      {
+        "name": "handset-keyed",
+        "value": "drop-shadow(0 4px 6px rgba(0, 0, 0, 0.3))",
+        "purpose": "Tighter shadow while push-to-talk is held and the radio sinks."
+      }
+    ],
+    "strokes": [
+      {
+        "name": "neatline",
+        "value": "2px solid var(--ink)",
+        "purpose": "Sheet collar, dock top, briefing sheet, current transmission, tutorial card, in-mission brief, modal, map frame, desktop side borders."
+      },
+      {
+        "name": "control",
+        "value": "1.5px solid var(--ink)",
+        "purpose": "Buttons, inputs, segmented control, annotation boxes, map overlays."
+      },
+      {
+        "name": "hairline",
+        "value": "1px solid var(--rule) or var(--rule-soft)",
+        "purpose": "Section and row separators."
+      },
+      {
+        "name": "mission-frame",
+        "value": "2px solid var(--friend)",
+        "purpose": "Friendly-unit mission frames on the map."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-spring-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Everything that appears or is pressed: mission frames, pack labels, modal rise, handset press."
+      },
+      {
+        "name": "duration-key",
+        "value": "0.08s",
+        "purpose": "Side key slide and housing seam."
+      },
+      {
+        "name": "duration-led",
+        "value": "0.1s",
+        "purpose": "Handset LED change."
+      },
+      {
+        "name": "duration-press",
+        "value": "0.12s",
+        "purpose": "Handset sink and shadow tighten."
+      },
+      {
+        "name": "duration-state",
+        "value": "0.15s",
+        "purpose": "Button and segmented-control colour changes."
+      },
+      {
+        "name": "duration-reveal",
+        "value": "0.25s to 0.4s",
+        "purpose": "Map labels, cities, fine grid, mission frames (0.4s transform, 0.24s opacity)."
+      },
+      {
+        "name": "modal-rise",
+        "value": "0.28s from translateY(16px), opacity 0.4",
+        "purpose": "Modal entry."
+      },
+      {
+        "name": "stagger-frames",
+        "value": "calc(var(--i) * 80ms)",
+        "purpose": "Mission frames spreading out of a pack."
+      },
+      {
+        "name": "stagger-labels",
+        "value": "calc(var(--i) * 60ms)",
+        "purpose": "Mission name labels following their frames."
+      },
+      {
+        "name": "blink",
+        "value": "1s steps(2) infinite, opacity 0.2 at 50%",
+        "purpose": "Waiting LED on the net bar and handset; hard steps, never a smooth pulse."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "animation and transition durations 0.01ms",
+        "purpose": "Applied globally under prefers-reduced-motion: reduce."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sheet-desktop",
+        "value": "min-width: 600px",
+        "purpose": "Column gains 2px ink side borders; modal centres."
+      },
+      {
+        "name": "short",
+        "value": "max-height: 720px",
+        "purpose": "Compact handset 92x193, current transmission 21px, shorter panels."
+      },
+      {
+        "name": "narrow",
+        "value": "max-width: 360px",
+        "purpose": "Briefing example rows stack."
+      }
+    ],
+    "themes": {
+      "switch": "System prefers-color-scheme by default; the manual toggle sets :root[data-theme] and is saved on the device.",
+      "nightSuffix": "Frontmatter keys ending in -night are the dark-theme values of the CSS custom property of the same base name."
+    },
+    "handset": {
+      "asset": "public/assets/handset.png (generated raster, provenance embedded)",
+      "size": "116x243px (92x193 on short screens)",
+      "regions": {
+        "lcd": "left 24.8%, top 38.2%, 56.6% x 11.6%",
+        "led": "left 57.4%, top 31.4%, 6% x 2.9%",
+        "sideKey": "left 0, top 43%, 12.2% x 16.8%"
+      },
+      "ledStates": {
+        "keyed": "red radial glow #ffd2c8 / #ff4a33 / #a41a0c",
+        "receive": "green radial glow #e3ffe6 / #5fd46e / #1f7a2c",
+        "wait": "#f2b84b, blinking"
+      },
+      "keyed": "body translateY(3px) scale(0.985); side key translateX(7px) scaleX(0.55) brightness(0.6) with a dark housing seam"
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Full-width ink action (start mission, confirm); hovers to friendly blue.",
+      "html": "<button class=\"ds-btn-primary\">Start mission</button>",
+      "css": ".ds-btn-primary{width:100%;min-height:52px;padding:14px 18px;border:0;border-radius:6px;background:var(--ink,#1c2321);color:var(--paper,#eef0ea);font-family:var(--display, 'Barlow Condensed', 'Arial Narrow', sans-serif);font-size:20px;font-weight:700;letter-spacing:.02em;cursor:pointer;transition:background .15s}.ds-btn-primary:hover{background:var(--friend,#2a6797)}.ds-btn-primary:focus-visible{outline:2px solid var(--friend,#2a6797);outline-offset:2px}.ds-btn-primary:disabled{opacity:.45;cursor:not-allowed}"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary action in a 1.5px ink border; danger variant in annotation red.",
+      "html": "<div style=\"display:flex;gap:8px\"><button class=\"ds-btn\">Brief</button><button class=\"ds-btn ds-btn-danger\">End mission</button></div>",
+      "css": ".ds-btn{flex:1 1 0;min-height:44px;padding:10px 12px;border-radius:6px;border:1.5px solid var(--ink,#1c2321);background:transparent;color:var(--ink,#1c2321);font-family:var(--display, 'Barlow Condensed', 'Arial Narrow', sans-serif);font-size:18px;font-weight:600;cursor:pointer}.ds-btn:hover{background:var(--rule-soft,#dfe3dc)}.ds-btn:focus-visible{outline:2px solid var(--friend,#2a6797);outline-offset:2px}.ds-btn-danger{border-color:var(--red,#c23a2a);color:var(--red,#c23a2a)}"
+    },
+    {
+      "name": "Mode Segmented Control",
+      "kind": "custom",
+      "refersTo": "segmented-option",
+      "description": "Three-cell inked bar for STANDARD / TUTORIAL / MASTER; selected cell fills ink, unavailable is struck through.",
+      "html": "<div class=\"ds-seg\"><button class=\"ds-seg-o ds-on\">Standard</button><button class=\"ds-seg-o\">Tutorial</button><button class=\"ds-seg-o ds-off\">Master</button></div>",
+      "css": ".ds-seg{display:grid;grid-template-columns:repeat(3,1fr);border:1.5px solid var(--ink,#1c2321);border-radius:6px;overflow:hidden}.ds-seg-o{min-height:46px;padding:8px 6px;border:0;font-family:var(--display, 'Barlow Condensed', 'Arial Narrow', sans-serif);font-size:18px;font-weight:700;color:var(--ink,#1c2321);background:var(--sheet,#f8f9f5);cursor:pointer;transition:background .15s,color .15s}.ds-seg-o+.ds-seg-o{border-left:1px solid var(--ink,#1c2321)}.ds-seg-o:hover:not(.ds-on){background:var(--rule-soft,#dfe3dc)}.ds-seg-o:focus-visible{outline:2px solid var(--friend,#2a6797);outline-offset:-3px}.ds-on{background:var(--ink,#1c2321);color:var(--sheet,#f8f9f5)}.ds-off{color:var(--ink-3,#5f6864);text-decoration:line-through;text-decoration-thickness:1px}"
+    },
+    {
+      "name": "Transmission Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Typed-transmission fallback, lettered in the condensed face.",
+      "html": "<input class=\"ds-input\" placeholder=\"Type your transmission\">",
+      "css": ".ds-input{width:100%;min-height:46px;padding:10px 12px;border:1.5px solid var(--ink,#1c2321);border-radius:6px;background:var(--sheet,#f8f9f5);color:var(--ink,#1c2321);font-family:var(--display, 'Barlow Condensed', 'Arial Narrow', sans-serif);font-size:18px;font-weight:600}.ds-input::placeholder{color:var(--ink-3,#5f6864);font-weight:500}.ds-input:focus-visible{outline:2px solid var(--friend,#2a6797);outline-offset:2px}"
+    },
+    {
+      "name": "Sheet Collar",
+      "kind": "nav",
+      "refersTo": "",
+      "description": "Top bar: wordmark, link status, language toggle, closed by the 2px neatline.",
+      "html": "<header class=\"ds-collar\"><span class=\"ds-wm\">PhoneticBuddy</span><span class=\"ds-link\"><i></i>Online</span><button class=\"ds-lang\">LV</button></header>",
+      "css": ".ds-collar{display:flex;align-items:center;gap:4px;padding:8px 8px 8px 16px;border-bottom:2px solid var(--ink,#1c2321);background:var(--paper,#eef0ea);color:var(--ink,#1c2321)}.ds-wm{font-family:var(--display, 'Barlow Condensed', 'Arial Narrow', sans-serif);font-size:22px;font-weight:700;letter-spacing:.01em;line-height:1}.ds-link{margin-left:auto;margin-right:6px;display:flex;align-items:center;gap:6px;font-family:ui-sans-serif, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13px;color:var(--ink-3,#5f6864)}.ds-link i{width:8px;height:8px;border-radius:50%;background:var(--ok,#357345)}.ds-lang{width:40px;height:40px;border:0;border-radius:6px;background:none;color:var(--ink-2,#464f4b);font-family:var(--display, 'Barlow Condensed', 'Arial Narrow', sans-serif);font-size:16px;font-weight:700;letter-spacing:.04em;cursor:pointer}.ds-lang:hover{background:var(--rule-soft,#dfe3dc);color:var(--ink,#1c2321)}.ds-lang:focus-visible{outline:2px solid var(--friend,#2a6797);outline-offset:2px}"
+    },
+    {
+      "name": "Current Transmission",
+      "kind": "card",
+      "refersTo": "sheet-frame",
+      "description": "The one line at full size, inside a 2px neatline sheet; the speaker follows under an em dash.",
+      "html": "<div class=\"ds-now\"><p class=\"ds-nowtext\">ALPHA WUN WUN, THIS IS BRAVO TWO ONE, ROGER, OVER.</p><span class=\"ds-nowwho\">BRAVO TWO ONE</span></div>",
+      "css": ".ds-now{padding:12px 14px 14px;border:2px solid var(--ink,#1c2321);background:var(--sheet,#f8f9f5);color:var(--ink,#1c2321)}.ds-nowtext{margin:0;font-family:var(--display, 'Barlow Condensed', 'Arial Narrow', sans-serif);font-size:25px;font-weight:700;line-height:1.12}.ds-nowwho{display:block;margin-top:6px;font-family:ui-sans-serif, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:13px;font-weight:600;color:var(--ink-3,#5f6864)}.ds-nowwho::before{content:'\\2014\\00a0'}"
+    },
+    {
+      "name": "Net Log Row",
+      "kind": "custom",
+      "refersTo": "",
+      "description": "Fixed three-column log: mono time, lettered station, words; own lines in friendly blue.",
+      "html": "<div class=\"ds-log\"><div class=\"ds-m ds-me\"><span class=\"ds-t\">20:23</span><span class=\"ds-s\">You</span><span class=\"ds-w\">BRAVO TWO ONE, THIS IS ALPHA WUN WUN, RADIO CHECK, OVER</span></div><div class=\"ds-m\"><span class=\"ds-t\">20:23</span><span class=\"ds-s\">BRAVO TWO ONE</span><span class=\"ds-w\">ROGER, LOUD AND CLEAR, OVER.</span></div></div>",
+      "css": ".ds-log{color:var(--ink,#1c2321);font-family:ui-sans-serif, -apple-system, 'Segoe UI', Roboto, sans-serif}.ds-m{display:grid;grid-template-columns:40px 66px 1fr;gap:8px;padding:8px 0;border-top:1px solid var(--rule-soft,#dfe3dc);font-size:14px;line-height:1.4}.ds-m:first-child{border-top:0}.ds-t{font-family:var(--mono, ui-monospace, 'SF Mono', Menlo, Consolas, monospace);font-size:11px;color:var(--ink-3,#5f6864);padding-top:2px}.ds-s{font-family:var(--display, 'Barlow Condensed', 'Arial Narrow', sans-serif);font-size:15px;font-weight:700;line-height:1.15}.ds-me .ds-s,.ds-me .ds-w{color:var(--friend,#2a6797)}"
+    },
+    {
+      "name": "Legend Strip",
+      "kind": "custom",
+      "refersTo": "legend-step",
+      "description": "Plan steps as map symbols: squares for steps, circles for checkpoints; done fills ink, current turns friendly blue.",
+      "html": "<ul class=\"ds-legend\"><li class=\"ds-lgt\">Mission plan</li><li class=\"ds-st ds-done\">1</li><li class=\"ds-st ds-cp ds-here\">2</li><li class=\"ds-st ds-cp\">3</li><li class=\"ds-st\">4</li><li class=\"ds-lgk\">Circle: checkpoint</li></ul>",
+      "css": ".ds-legend{display:flex;align-items:center;gap:6px;margin:0;padding:8px 16px;border-top:1px solid var(--rule,#cdd2ca);list-style:none;background:var(--paper,#eef0ea);color:var(--ink,#1c2321)}.ds-lgt{margin-right:4px;font-family:var(--display, 'Barlow Condensed', 'Arial Narrow', sans-serif);font-size:15px;font-weight:700}.ds-st{width:22px;height:22px;display:grid;place-items:center;box-sizing:border-box;border:1.5px solid var(--ink-2,#464f4b);border-radius:2px;font-family:var(--mono, ui-monospace, 'SF Mono', Menlo, Consolas, monospace);font-size:11px;font-weight:700;color:var(--ink-2,#464f4b)}.ds-cp{border-radius:50%}.ds-done{background:var(--ink,#1c2321);border-color:var(--ink,#1c2321);color:var(--paper,#eef0ea)}.ds-here{border-color:var(--friend,#2a6797);color:var(--friend,#2a6797);outline:2px solid var(--friend-soft,rgba(42,103,151,.1))}.ds-lgk{margin-left:auto;font-family:ui-sans-serif, -apple-system, 'Segoe UI', Roboto, sans-serif;font-size:12px;color:var(--ink-3,#5f6864)}"
+    },
+    {
+      "name": "Map Symbols",
+      "kind": "custom",
+      "refersTo": "mission-frame",
+      "description": "Ink pack objective with annotation box, and friendly-blue mission frames (open and done) on vegetation-green land.",
+      "html": "<div class=\"ds-map\"><span class=\"ds-pack\"><i class=\"ds-dot\"></i><b class=\"ds-plabel\">Riga<i>3</i></b></span><span class=\"ds-frame\">01</span><span class=\"ds-frame ds-fdone\">02</span></div>",
+      "css": ".ds-map{display:flex;align-items:center;gap:22px;padding:28px 24px;background:var(--veg,#dce8d0);border:2px solid var(--ink,#1c2321)}.ds-pack{display:flex;align-items:center;gap:10px}.ds-dot{width:14px;height:14px;border-radius:50%;background:var(--ink,#1c2321);border:2.5px solid var(--sheet,#f8f9f5);outline:1.5px solid var(--ink,#1c2321);box-sizing:border-box}.ds-plabel{display:flex;align-items:center;gap:8px;padding:5px 10px;border-radius:3px;border:1.5px solid var(--ink,#1c2321);background:var(--sheet,#f8f9f5);font-family:var(--display, 'Barlow Condensed', 'Arial Narrow', sans-serif);font-size:17px;font-weight:700;color:var(--ink,#1c2321)}.ds-plabel i{font-style:normal;font-family:var(--mono, ui-monospace, 'SF Mono', Menlo, Consolas, monospace);font-size:12px;font-weight:500;color:var(--ink-3,#5f6864);border-left:1px solid var(--rule,#cdd2ca);padding-left:8px}.ds-frame{width:26px;height:20px;display:grid;place-items:center;box-sizing:border-box;border:2px solid var(--friend,#2a6797);border-radius:2px;background:var(--sheet,#f8f9f5);color:var(--friend,#2a6797);font-family:var(--mono, ui-monospace, 'SF Mono', Menlo, Consolas, monospace);font-size:11px;font-weight:700;line-height:1;transition:transform .4s cubic-bezier(.16,1,.3,1)}.ds-frame:hover{transform:scale(1.18)}.ds-fdone{background:var(--friend,#2a6797);color:var(--sheet,#f8f9f5)}"
+    },
+    {
+      "name": "Handset LCD",
+      "kind": "custom",
+      "refersTo": "handset-lcd",
+      "description": "Simplified stand-in for the raster handset: LCD and LED as positioned over the artwork; the LED glows red while keyed (hover or press to preview).",
+      "html": "<button class=\"ds-hs\" aria-label=\"Push to talk\"><span class=\"ds-led\"></span><span class=\"ds-lcd\">NET OPEN</span></button>",
+      "css": ".ds-hs{position:relative;width:96px;height:64px;border:0;border-radius:12px;background:#3d4a33;cursor:pointer;filter:drop-shadow(0 10px 14px rgba(0,0,0,.28));transition:transform .12s cubic-bezier(.16,1,.3,1),filter .12s}.ds-hs:hover,.ds-hs:active{transform:translateY(3px) scale(.985);filter:drop-shadow(0 4px 6px rgba(0,0,0,.3))}.ds-hs:focus-visible{outline:2px solid var(--friend,#2a6797);outline-offset:6px}.ds-led{position:absolute;left:58%;top:8px;width:7px;height:7px;border-radius:50%;background:#1d2419;transition:background .1s}.ds-hs:hover .ds-led,.ds-hs:active .ds-led{background:radial-gradient(circle at 40% 35%,#ffd2c8 0 18%,#ff4a33 45%,#a41a0c 100%)}.ds-lcd{position:absolute;left:12px;right:12px;bottom:12px;height:26px;display:flex;align-items:center;padding:0 4px;border-radius:2px;background:#a8b69e;color:#1f2c23;font-family:var(--mono, ui-monospace, 'SF Mono', Menlo, Consolas, monospace);font-size:11px;font-weight:800;letter-spacing:-.02em;text-transform:uppercase}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Map Sheet",
+    "overview": "Every screen is a sheet of a 1:50 000 military map. The top bar is the sheet collar, closed by a heavy 2px neatline; the map itself carries a printed margin ruler of graticule values; the briefing is a neatlined sheet with its coordinates in the margin; the radio screen ends in a legend strip, the way a printed sheet ends in its key. Colour comes only from the map's own inks: black for lettering and frames, contour brown, vegetation green, water and friendly blue, and annotation red. Each hue has a map job and does no decorative work.\n\nDensity is that of a field document: one body size, hairline rules between rows, fixed columns, nothing floating on shadows. The page is cool map paper by day and a night-map slate in the dark theme, and both themes are complete palettes rather than an inversion. The single physical object in the world is the rendered handset in the dock. It is the push-to-talk key, it is the only thing allowed to cast a shadow, and it reacts to touch like hardware.\n\nThe world rejects two things by construction: the dark terminal with neon green, and the chat-bubble learning app. Transmissions are lettered like map names, not set in speech bubbles; the log is a ruled table, not a conversation.",
+    "keyCharacteristics": [
+      "2px ink neatline frames the sheets that matter; 1px hairlines separate everything else.",
+      "Condensed map lettering (Barlow Condensed) for names, labels and every transmission; system sans for reading; monospace only for figures and times.",
+      "Hues are map symbology: ink objective, blue mission frames, green land, blue water, brown contour, red for transmit and faults.",
+      "Flat paper; the handset is the only lit, shadowed object.",
+      "Light and dark are both first-class, switched by system preference or a saved manual toggle."
+    ],
+    "rules": [
+      {
+        "name": "The Map Job Rule",
+        "body": "Every hue on screen must answer \"what would this be on a printed map?\" Blue is water, grid or friendly; green is land or a good signal; brown is contour or a waiting net; red is annotation. A colour without a map job does not ship.",
+        "section": "colors"
+      },
+      {
+        "name": "The Red Key Rule",
+        "body": "Red means the trainee is keyed or something is wrong. It is never decoration, never a brand accent, never a highlight for emphasis.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Sheets Rule",
+        "body": "Day and night are separate, complete palettes with the same token names. Night hues are lifted for legibility on slate (friend `#2a6797` becomes `#78b2db`, contour `#8a5a2b` becomes `#cfa06a`), not inverted. Any new token is defined in `:root`, in `:root[data-theme=\"dark\"]`, and in the `prefers-color-scheme: dark` block together.",
+        "section": "colors"
+      },
+      {
+        "name": "The Lettering Rule",
+        "body": "Names, labels and anything said on the net are lettered in Barlow Condensed. Prose that explains is set in the system sans. If it would be spoken over the radio, it is condensed.",
+        "section": "typography"
+      },
+      {
+        "name": "The Figures-Only Mono Rule",
+        "body": "Monospace is reserved for coordinates, times, counts and step numbers. Never use it for words, transmissions or labels.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Body Size Rule",
+        "body": "Reading text is 15px everywhere; secondary text steps down to 13 or 14px. Only the current transmission is allowed to be large.",
+        "section": "typography"
+      },
+      {
+        "name": "The Paper Is Flat Rule",
+        "body": "Surfaces of the sheet never take box shadows. Shadow belongs only to the handset, because it is an object held above the paper, not a part of it.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do frame important sheets with the 2px ink neatline and separate everything inside with 1px hairlines.",
+      "Do letter names, labels and every transmission in Barlow Condensed; keep reading text in the 15px system sans.",
+      "Do keep mono for figures only: times, coordinates, counts, step numbers.",
+      "Do give every hue a map job: ink objective, friendly-blue mission frames, green land and success, brown contour and waiting, red for transmit and faults.",
+      "Do show only the current transmission at full size (25px); every other line is 17px or smaller.",
+      "Do keep the log in fixed columns (40px time, 66px station, flexible words).",
+      "Do define every new colour token in both themes at once, under the same name.",
+      "Do keep tap targets at 44px or more (the map hit area is 48px)."
+    ],
+    "donts": [
+      "Don't build the dark terminal with neon green, and don't build chat bubbles; transmissions are lettered lines in a ruled log.",
+      "Don't put box shadows on sheets, panels, chips or modals; only the handset casts a shadow.",
+      "Don't use red for emphasis, branding or decoration; it belongs to transmitting and faults.",
+      "Don't set words, labels or transmissions in monospace.",
+      "Don't add hues outside the map palette, gradients on surfaces, or glows other than the handset LED.",
+      "Don't animate with smooth pulses or long easing; waiting blinks in hard steps, and everything respects reduced motion."
+    ]
+  }
+}
