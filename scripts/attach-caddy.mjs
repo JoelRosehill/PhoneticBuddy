@@ -50,9 +50,12 @@ function request(method, path, body) {
         res.on("data", (chunk) => (text += chunk));
         res.on("end", () => {
           if (res.statusCode >= 200 && res.statusCode < 300) resolve(text);
-          else reject(new Error(`${method} ${path} -> ${res.statusCode} ${text.slice(0, 200)}`));
+          else
+            reject(
+              new Error(`${method} ${path} -> ${res.statusCode} ${text.slice(0, 200)}`),
+            );
         });
-      }
+      },
     );
     req.on("error", reject);
     if (payload) req.write(payload);
@@ -74,8 +77,8 @@ const servers = config?.apps?.http?.servers || {};
 
 const existing = Object.entries(servers).find(([, srv]) =>
   (srv.routes || []).some((r) =>
-    (r.match || []).some((m) => (m.host || []).includes(HOST))
-  )
+    (r.match || []).some((m) => (m.host || []).includes(HOST)),
+  ),
 );
 
 if (existing) {
@@ -85,7 +88,7 @@ if (existing) {
 
 // Append to the server that terminates TLS, not the http->https redirect one.
 const target = Object.entries(servers).find(([, srv]) =>
-  (srv.listen || []).some((l) => l === ":443")
+  (srv.listen || []).some((l) => l === ":443"),
 );
 if (!target) {
   console.error("no :443 server found in Caddy config");

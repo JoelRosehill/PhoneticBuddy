@@ -34,7 +34,9 @@ const post = async (p, body) => {
 };
 
 const s = await post("/api/session", { missionId, variant });
-console.log(`session ${s.sessionId} :: ${s.mission.title} [${s.variant.toUpperCase()}]\n`);
+console.log(
+  `session ${s.sessionId} :: ${s.mission.title} [${s.variant.toUpperCase()}]\n`,
+);
 console.log("PACKET:", JSON.stringify(s.packet, null, 2), "\n");
 
 for (const line of lines) {
@@ -45,7 +47,7 @@ for (const line of lines) {
   console.log("OPERATOR>", out.say);
   console.log(
     `         expect=${out.expect} signal=${out.signal ?? "-"} ` +
-      `llm=${out.timing.llm}ms tts=${out.timing.tts}ms audio=${audioKb}kb total=${Date.now() - t0}ms`
+      `llm=${out.timing.llm}ms tts=${out.timing.tts}ms audio=${audioKb}kb total=${Date.now() - t0}ms`,
   );
   if (out.instructor) console.log("         INSTRUCTOR:", out.instructor);
   if (out.analysis?.overAndOut) console.log("         !! flagged OVER AND OUT");

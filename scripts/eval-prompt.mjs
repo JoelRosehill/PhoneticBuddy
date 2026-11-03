@@ -26,7 +26,10 @@ const CASES = [
     lines: [
       { text: "BRAVO TWO ONE, THIS IS ALPHA ONE ONE, RADIO CHECK, OVER." },
       { text: "I AUTHENTICATE BRAVO TOO, OVER." },
-      { text: "MY LOCATION IS GRID TOO AIT FOWER TREE ZERO WUN, OVER.", must: /\bGRID\b/ },
+      {
+        text: "MY LOCATION IS GRID TOO AIT FOWER TREE ZERO WUN, OVER.",
+        must: /\bGRID\b/,
+      },
       {
         text: "OVER AND OUT.",
         // The net is closed by now, so the operator must not simply accept it.
@@ -100,10 +103,13 @@ function check(reply) {
   if (!say.trim()) problems.push("empty transmission");
   if (DIGITS.test(say)) problems.push("spoke a digit instead of a word");
   if (MARKDOWN.test(say)) problems.push("markdown leaked into the transmission");
-  if (/(?<!NEVER\s)(?<!NOT\s)OVER\s+AND\s+OUT/i.test(say)) problems.push("used OVER AND OUT");
-  if (!/\b(OVER|OUT)\b\s*[.!]?\s*$/i.test(say)) problems.push("did not close with OVER or OUT");
+  if (/(?<!NEVER\s)(?<!NOT\s)OVER\s+AND\s+OUT/i.test(say))
+    problems.push("used OVER AND OUT");
+  if (!/\b(OVER|OUT)\b\s*[.!]?\s*$/i.test(say))
+    problems.push("did not close with OVER or OUT");
   const limit = /\bREAD BACK\b/i.test(say) ? 40 : 26;
-  if (say.split(/\s+/).filter(Boolean).length > limit) problems.push("transmission too long");
+  if (say.split(/\s+/).filter(Boolean).length > limit)
+    problems.push("transmission too long");
 
   return problems;
 }

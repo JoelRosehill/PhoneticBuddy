@@ -7,8 +7,7 @@ import { promisify } from "node:util";
 const run = promisify(execFile);
 const BASE = "http://127.0.0.1:4321";
 const PHRASE =
-  process.argv[2] ||
-  "BRAVO TWO ONE, THIS IS ALPHA ONE ONE, RADIO CHECK, OVER.";
+  process.argv[2] || "BRAVO TWO ONE, THIS IS ALPHA ONE ONE, RADIO CHECK, OVER.";
 
 const tmp = path.join(os.tmpdir(), `pb-sapi-${Date.now()}.wav`);
 const ps = [
@@ -93,7 +92,10 @@ console.log(`source ${fmt.rate}Hz ${mono.length} samples -> ${resampled.length} 
 const s = await fetch(BASE + "/api/session", {
   method: "POST",
   headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ missionId: process.env.MISSION || "radio-check", variant: "drill" }),
+  body: JSON.stringify({
+    missionId: process.env.MISSION || "radio-check",
+    variant: "drill",
+  }),
 }).then((r) => r.json());
 
 const res = await fetch(BASE + "/api/turn", {

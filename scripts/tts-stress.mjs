@@ -13,6 +13,8 @@ const phrases = [
 for (const p of phrases) {
   const t = Date.now();
   const r = await synthesize(p);
-  console.log(`${r.engine.padEnd(6)} ${String(Date.now() - t).padStart(5)}ms  ${(r.buffer.length / 1024).toFixed(0).padStart(4)}kb  ${p.slice(0, 44)}`);
+  console.log(
+    `${r.engine.padEnd(6)} ${String(Date.now() - t).padStart(5)}ms  ${(r.buffer.length / 1024).toFixed(0).padStart(4)}kb  ${p.slice(0, 44)}`,
+  );
 }
 process.exit(0);

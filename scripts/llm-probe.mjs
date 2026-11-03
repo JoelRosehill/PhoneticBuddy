@@ -20,7 +20,10 @@ const res = await fetch("https://api.deepseek.com/chat/completions", {
     model: "deepseek-chat",
     messages: [
       { role: "system", content: system },
-      { role: "user", content: `PLAYER TRANSMISSION: "BRAVO TWO ONE, THIS IS ALPHA ONE ONE, RADIO CHECK, OVER."` },
+      {
+        role: "user",
+        content: `PLAYER TRANSMISSION: "BRAVO TWO ONE, THIS IS ALPHA ONE ONE, RADIO CHECK, OVER."`,
+      },
     ],
     response_format: { type: "json_object" },
     temperature: 0.4,

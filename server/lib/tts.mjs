@@ -84,7 +84,10 @@ const PRESET_ALIASES = {
 /** Fold any spelling of a preset name to one of VOICE_PRESET_IDS. */
 export function normalizeVoicePreset(value) {
   if (!value) return null;
-  const key = String(value).trim().toLowerCase().replace(/[_\s]+/g, "-");
+  const key = String(value)
+    .trim()
+    .toLowerCase()
+    .replace(/[_\s]+/g, "-");
   if (VOICE_PRESETS[key]) return key;
   return PRESET_ALIASES[key] || null;
 }
@@ -126,7 +129,10 @@ const EFFECT_ALIASES = {
 
 function effectId(name) {
   if (!name) return null;
-  const key = String(name).trim().toLowerCase().replace(/[_\s]+/g, "-");
+  const key = String(name)
+    .trim()
+    .toLowerCase()
+    .replace(/[_\s]+/g, "-");
   if (ENVIRONMENT_IDS.includes(key)) return key;
   return EFFECT_ALIASES[key] || null;
 }
@@ -175,7 +181,9 @@ export function normalizeEnvironment(environment) {
       for (const [key, on] of Object.entries(value)) if (on) addEffects(key);
       return;
     }
-    for (const part of String(value).toLowerCase().split(/[,\s]+/)) {
+    for (const part of String(value)
+      .toLowerCase()
+      .split(/[,\s]+/)) {
       const id = effectId(part);
       if (id) effects.add(id);
     }
@@ -188,7 +196,9 @@ export function normalizeEnvironment(environment) {
   if (
     raw.rain === true ||
     effects.has("rain") ||
-    ["rain", "rainy", "raining", "storm", "stormy", "downpour", "showers"].includes(weatherWord)
+    ["rain", "rainy", "raining", "storm", "stormy", "downpour", "showers"].includes(
+      weatherWord,
+    )
   ) {
     weather = "rain";
   }
@@ -224,7 +234,9 @@ export function normalizeEnvironment(environment) {
   strength = normalizeStrength(strength);
 
   stutter = Boolean(stutter || raw.stutter === true || effects.has("stutters"));
-  staticNoise = Boolean(staticNoise || raw.static === true || effects.has("radio-strength"));
+  staticNoise = Boolean(
+    staticNoise || raw.static === true || effects.has("radio-strength"),
+  );
 
   if (effects.has("radio-strength") && strength > 0.8) strength = 0.45;
 
@@ -256,7 +268,10 @@ export function environmentEffects(environment) {
   if (staticNoise) ids.push("radio-strength");
   if (env.radio.stutter) ids.push("stutters");
 
-  const staticAmount = Math.min(0.5, (staticNoise ? 0.08 : 0) + (1 - env.radio.strength) * 0.26);
+  const staticAmount = Math.min(
+    0.5,
+    (staticNoise ? 0.08 : 0) + (1 - env.radio.strength) * 0.26,
+  );
   const highpass = 300 + (1 - env.radio.strength) * 550;
   const lowpass = 2900 - (1 - env.radio.strength) * 1400;
 
@@ -296,7 +311,12 @@ const STUTTER_SKIP = new Set([
 ]);
 
 function hashSeed(value) {
-  return parseInt(crypto.createHash("sha1").update(String(value)).digest("hex").slice(0, 8), 16) || 1;
+  return (
+    parseInt(
+      crypto.createHash("sha1").update(String(value)).digest("hex").slice(0, 8),
+      16,
+    ) || 1
+  );
 }
 
 function mulberry32(seed) {
@@ -369,7 +389,9 @@ export const STOCK = [
 ];
 
 function hash(text, voice, signature = "") {
-  const key = signature ? `${voice}\u0000${signature}\u0000${text}` : voice + "\u0000" + text;
+  const key = signature
+    ? `${voice}\u0000${signature}\u0000${text}`
+    : voice + "\u0000" + text;
   return crypto.createHash("sha1").update(key).digest("hex");
 }
 
@@ -451,7 +473,10 @@ async function edgeSynthesize(text, voice, prosody, attempt = 0) {
 }
 
 async function sapiSynthesize(text, { voice = SAPI_VOICE, rate = 1 } = {}) {
-  const out = path.join(CACHE_DIR, `sapi-${Date.now()}-${Math.random().toString(36).slice(2)}.wav`);
+  const out = path.join(
+    CACHE_DIR,
+    `sapi-${Date.now()}-${Math.random().toString(36).slice(2)}.wav`,
+  );
   const safe = text.replace(/['"`]/g, "");
   const safeVoice = String(voice || SAPI_VOICE).replace(/[^\w .-]/g, "");
   const sapiRate = Math.max(-10, Math.min(10, Math.round((Number(rate || 1) - 1) * 10)));
@@ -481,7 +506,7 @@ function prosodyFor(presetId, effects, overrides = {}) {
   const pitch = String(overrides.pitch ?? preset?.pitch ?? "+0Hz");
   const baseVolume = Number(overrides.volume ?? preset?.volume ?? 100);
   const volume = Math.round(
-    Math.min(100, Math.max(0, baseVolume * (0.72 + 0.28 * effects.strength)))
+    Math.min(100, Math.max(0, baseVolume * (0.72 + 0.28 * effects.strength))),
   );
   return {
     rate: Number.isFinite(rate) ? rate : 1,
@@ -521,7 +546,9 @@ export async function synthesize(text, opts = {}, extra = {}) {
   const effects = environmentEffects(environment);
 
   const sourceText = String(text ?? "");
-  const spoken = effects.stutter ? applyRadioStutter(sourceText, presetId ? hashSeed(presetId) : 0) : sourceText;
+  const spoken = effects.stutter
+    ? applyRadioStutter(sourceText, presetId ? hashSeed(presetId) : 0)
+    : sourceText;
 
   const prosody = prosodyFor(presetId, effects, options);
   const tuned = prosody.rate !== 1 || prosody.pitch !== "+0Hz" || prosody.volume !== 100;

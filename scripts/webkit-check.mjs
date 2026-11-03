@@ -24,7 +24,7 @@ page.on("console", (m) => {
   else if (m.type() === "warning") warnings.push(m.text());
 });
 page.on("requestfailed", (r) =>
-  errors.push(`REQUESTFAILED ${r.url()} ${r.failure()?.errorText}`)
+  errors.push(`REQUESTFAILED ${r.url()} ${r.failure()?.errorText}`),
 );
 
 const started = Date.now();

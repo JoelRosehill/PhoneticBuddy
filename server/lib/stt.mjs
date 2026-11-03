@@ -72,15 +72,19 @@ export async function transcribe(wavBuffer) {
     const { stdout } = await run(
       BIN,
       [
-        "-m", MODEL,
-        "-f", wav,
-        "-l", "en",
-        "-t", String(THREADS),
+        "-m",
+        MODEL,
+        "-f",
+        wav,
+        "-l",
+        "en",
+        "-t",
+        String(THREADS),
         "-nt",
         "-np",
         "--no-prints",
       ],
-      { timeout: 30000, windowsHide: true, maxBuffer: 4 * 1024 * 1024 }
+      { timeout: 30000, windowsHide: true, maxBuffer: 4 * 1024 * 1024 },
     );
 
     const text = stdout

@@ -18,16 +18,47 @@
 export const STRICT_FORMAT = "CALLSIGN + PROWORD + READBACK";
 
 const DIGITS = [
-  "ZERO", "WUN", "TOO", "TREE", "FOWER", "FIFE", "SIX", "SEVEN", "AIT", "NINER",
+  "ZERO",
+  "WUN",
+  "TOO",
+  "TREE",
+  "FOWER",
+  "FIFE",
+  "SIX",
+  "SEVEN",
+  "AIT",
+  "NINER",
 ];
 
 const DIGIT_SET = new Set(DIGITS);
 
 const NATO = [
-  "ALPHA", "BRAVO", "CHARLIE", "DELTA", "ECHO", "FOXTROT", "GOLF", "HOTEL",
-  "INDIA", "JULIETT", "KILO", "LIMA", "MIKE", "NOVEMBER", "OSCAR", "PAPA",
-  "QUEBEC", "ROMEO", "SIERRA", "TANGO", "UNIFORM", "VICTOR", "WHISKEY",
-  "XRAY", "YANKEE", "ZULU",
+  "ALPHA",
+  "BRAVO",
+  "CHARLIE",
+  "DELTA",
+  "ECHO",
+  "FOXTROT",
+  "GOLF",
+  "HOTEL",
+  "INDIA",
+  "JULIETT",
+  "KILO",
+  "LIMA",
+  "MIKE",
+  "NOVEMBER",
+  "OSCAR",
+  "PAPA",
+  "QUEBEC",
+  "ROMEO",
+  "SIERRA",
+  "TANGO",
+  "UNIFORM",
+  "VICTOR",
+  "WHISKEY",
+  "XRAY",
+  "YANKEE",
+  "ZULU",
 ];
 
 const NATO_SET = new Set(NATO);
@@ -59,10 +90,31 @@ const WORD_ALIASES = {
 
 /** Single-word prowords. Multi-word ones are listed separately below. */
 const PROWORDS = new Set([
-  "ROGER", "WILCO", "OVER", "OUT", "CORRECTION", "WRONG", "STANDBY",
-  "DISREGARD", "FIGURES", "BREAK", "MESSAGE", "SILENCE", "NEGATIVE",
-  "AFFIRM", "AUTHENTICATE", "SEND", "CLEARED", "WAIT", "SPELL", "CHECK",
-  "RADIO", "SAY", "AGAIN", "READ", "BACK",
+  "ROGER",
+  "WILCO",
+  "OVER",
+  "OUT",
+  "CORRECTION",
+  "WRONG",
+  "STANDBY",
+  "DISREGARD",
+  "FIGURES",
+  "BREAK",
+  "MESSAGE",
+  "SILENCE",
+  "NEGATIVE",
+  "AFFIRM",
+  "AUTHENTICATE",
+  "SEND",
+  "CLEARED",
+  "WAIT",
+  "SPELL",
+  "CHECK",
+  "RADIO",
+  "SAY",
+  "AGAIN",
+  "READ",
+  "BACK",
 ]);
 
 const PROWORD_SEQUENCES = [
@@ -128,7 +180,7 @@ function startsWithSequence(tokens, seq) {
 function removeSequence(tokens, seq) {
   if (!seq.length) return [...tokens];
   const out = [];
-  for (let i = 0; i < tokens.length; ) {
+  for (let i = 0; i < tokens.length;) {
     if (sequenceAt(tokens, seq, i)) {
       i += seq.length;
       continue;
@@ -205,7 +257,7 @@ function expectedReadbackRuns(context = {}) {
   if (Array.isArray(context.expectedReadback) && context.expectedReadback.length) {
     return context.expectedReadback
       .map((item) =>
-        Array.isArray(item) ? item.map(String) : tokenizeTransmission(item)
+        Array.isArray(item) ? item.map(String) : tokenizeTransmission(item),
       )
       .filter((run) => run.length);
   }
@@ -266,7 +318,12 @@ export function validateRadioFormat(transcript, context = {}) {
   };
 
   if (!tokens.length) {
-    add("CALLSIGN", "no transmission was received", context.operatorCallsign || "a callsign", "(silence)");
+    add(
+      "CALLSIGN",
+      "no transmission was received",
+      context.operatorCallsign || "a callsign",
+      "(silence)",
+    );
   } else {
     // ---------------------------------------------------------- CALLSIGN
     const operatorSeq = tokenizeTransmission(context.operatorCallsign || "");
@@ -279,14 +336,14 @@ export function validateRadioFormat(transcript, context = {}) {
             "CALLSIGN",
             "you opened with your own callsign instead of calling the other station",
             context.operatorCallsign,
-            context.playerCallsign
+            context.playerCallsign,
           );
         } else {
           add(
             "CALLSIGN",
             `the transmission must open with ${context.operatorCallsign}`,
             context.operatorCallsign,
-            quoteTokens(tokens)
+            quoteTokens(tokens),
           );
         }
       }
@@ -302,7 +359,7 @@ export function validateRadioFormat(transcript, context = {}) {
               ? `your own callsign must be introduced with THIS IS (${context.playerCallsign})`
               : `the transmission must identify you with THIS IS ${context.playerCallsign}`,
             `THIS IS ${context.playerCallsign}`,
-            hasOwn ? context.playerCallsign : quoteTokens(tokens, 10)
+            hasOwn ? context.playerCallsign : quoteTokens(tokens, 10),
           );
         }
       }
@@ -313,7 +370,7 @@ export function validateRadioFormat(transcript, context = {}) {
         "CALLSIGN",
         "the transmission must open with the station callsign",
         "a callsign",
-        quoteTokens(tokens)
+        quoteTokens(tokens),
       );
     }
 
@@ -324,7 +381,7 @@ export function validateRadioFormat(transcript, context = {}) {
         "PROWORD",
         "you used OVER AND OUT; OUT already closes the net and must never follow OVER",
         "OVER or OUT, never both",
-        "OVER AND OUT"
+        "OVER AND OUT",
       );
     }
 
@@ -334,7 +391,7 @@ export function validateRadioFormat(transcript, context = {}) {
         "PROWORD",
         "every transmission must end with OVER or OUT",
         "OVER or OUT at the end",
-        last || "(nothing)"
+        last || "(nothing)",
       );
     }
 
@@ -343,14 +400,16 @@ export function validateRadioFormat(transcript, context = {}) {
         "PROWORD",
         "no radio proword was used",
         "ROGER, WILCO, OVER, OUT, SAY AGAIN or a similar proword",
-        quoteTokens(tokens)
+        quoteTokens(tokens),
       );
     }
 
     // ---------------------------------------------------------- READBACK
     const mustReadBack =
       context.expectReadback === undefined
-        ? Boolean(context.lastOperatorMessage && expectsReadback(context.lastOperatorMessage))
+        ? Boolean(
+            context.lastOperatorMessage && expectsReadback(context.lastOperatorMessage),
+          )
         : Boolean(context.expectReadback);
 
     if (mustReadBack && !overAndOut) {
@@ -361,37 +420,33 @@ export function validateRadioFormat(transcript, context = {}) {
       if (context.operatorCallsign) {
         trafficTokens = removeSequence(
           trafficTokens,
-          tokenizeTransmission(context.operatorCallsign)
+          tokenizeTransmission(context.operatorCallsign),
         );
       }
       if (context.playerCallsign) {
         trafficTokens = removeSequence(
           trafficTokens,
-          tokenizeTransmission(context.playerCallsign)
+          tokenizeTransmission(context.playerCallsign),
         );
       }
 
       const explicitReadback =
         (Array.isArray(context.expectedReadback) &&
           context.expectedReadback.length > 0) ||
-        /\bREAD\s*BACK\b/.test(
-          String(context.lastOperatorMessage || "").toUpperCase()
-        );
+        /\bREAD\s*BACK\b/.test(String(context.lastOperatorMessage || "").toUpperCase());
       const runs = explicitReadback ? expectedReadbackRuns(context) : [];
       if (asksRepeat) {
         // Requesting a repeat is a correct response to an unreadable message:
         // there is nothing to read back until the message is heard again.
       } else if (runs.length) {
-        const missing = runs.filter(
-          (run) => !containsSequence(trafficTokens, run)
-        );
+        const missing = runs.filter((run) => !containsSequence(trafficTokens, run));
         if (missing.length) {
           const wanted = missing.map((run) => run.join(" ")).join("; ");
           add(
             "READBACK",
             `the readback is missing ${wanted} from the last message`,
             wanted,
-            allFigures(trafficTokens).join(" ") || "(no figures read back)"
+            allFigures(trafficTokens).join(" ") || "(no figures read back)",
           );
         }
       } else {
@@ -403,7 +458,7 @@ export function validateRadioFormat(transcript, context = {}) {
             "READBACK",
             "no readback of the message was given",
             "repeat the figures from the last message before you act",
-            quoteTokens(tokens, 12)
+            quoteTokens(tokens, 12),
           );
         }
       }
@@ -412,8 +467,7 @@ export function validateRadioFormat(transcript, context = {}) {
 
   const mistakes = details.map((d) => `${d.segment}: ${d.reason}`);
   const explicitReadback =
-    (Array.isArray(context.expectedReadback) &&
-      context.expectedReadback.length > 0) ||
+    (Array.isArray(context.expectedReadback) && context.expectedReadback.length > 0) ||
     /\bREAD\s*BACK\b/.test(String(context.lastOperatorMessage || "").toUpperCase());
   const runs = explicitReadback ? expectedReadbackRuns(context) : [];
 

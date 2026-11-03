@@ -7,18 +7,49 @@
  */
 
 export const NATO = [
-  "ALPHA", "BRAVO", "CHARLIE", "DELTA", "ECHO", "FOXTROT", "GOLF", "HOTEL",
-  "INDIA", "JULIETT", "KILO", "LIMA", "MIKE", "NOVEMBER", "OSCAR", "PAPA",
-  "QUEBEC", "ROMEO", "SIERRA", "TANGO", "UNIFORM", "VICTOR", "WHISKEY",
-  "XRAY", "YANKEE", "ZULU",
+  "ALPHA",
+  "BRAVO",
+  "CHARLIE",
+  "DELTA",
+  "ECHO",
+  "FOXTROT",
+  "GOLF",
+  "HOTEL",
+  "INDIA",
+  "JULIETT",
+  "KILO",
+  "LIMA",
+  "MIKE",
+  "NOVEMBER",
+  "OSCAR",
+  "PAPA",
+  "QUEBEC",
+  "ROMEO",
+  "SIERRA",
+  "TANGO",
+  "UNIFORM",
+  "VICTOR",
+  "WHISKEY",
+  "XRAY",
+  "YANKEE",
+  "ZULU",
 ];
 
 export const DIGITS = [
-  "ZERO", "WUN", "TOO", "TREE", "FOWER", "FIFE", "SIX", "SEVEN", "AIT", "NINER",
+  "ZERO",
+  "WUN",
+  "TOO",
+  "TREE",
+  "FOWER",
+  "FIFE",
+  "SIX",
+  "SEVEN",
+  "AIT",
+  "NINER",
 ];
 
 const LETTER_WORD = Object.fromEntries(
-  NATO.map((w, i) => [String.fromCharCode(65 + i), w])
+  NATO.map((w, i) => [String.fromCharCode(65 + i), w]),
 );
 
 const DIGIT_WORD = Object.fromEntries(DIGITS.map((w, i) => [String(i), w]));
@@ -58,7 +89,9 @@ function canonicalToken(token) {
  * form. Returns { ok:false, error } with a message fit for the UI.
  */
 export function parseCallsign(raw) {
-  const input = String(raw ?? "").trim().toUpperCase();
+  const input = String(raw ?? "")
+    .trim()
+    .toUpperCase();
   if (!input) return { ok: false, error: "Enter a callsign." };
 
   // Keep hyphens so "X-RAY" survives. Anything else outside the radio
@@ -94,7 +127,10 @@ export function parseCallsign(raw) {
       continue;
     }
 
-    return { ok: false, error: `Cannot read "${token}". Use letters, digits or NATO words.` };
+    return {
+      ok: false,
+      error: `Cannot read "${token}". Use letters, digits or NATO words.`,
+    };
   }
 
   if (!out.length) return { ok: false, error: "Enter a callsign." };

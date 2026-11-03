@@ -39,13 +39,7 @@ const PUBLIC = path.join(ROOT, "public");
  * with a fresh index.html.
  */
 function assetVersion() {
-  const files = [
-    "app.js",
-    "effects.js",
-    "map.js",
-    "styles.css",
-    "geo/baltics.json",
-  ];
+  const files = ["app.js", "effects.js", "map.js", "styles.css", "geo/baltics.json"];
   const stamp = files
     .map((f) => {
       try {
@@ -67,7 +61,10 @@ function indexHtml() {
 
 function log(entry) {
   try {
-    fs.appendFileSync(LOG, JSON.stringify({ at: new Date().toISOString(), ...entry }) + "\n");
+    fs.appendFileSync(
+      LOG,
+      JSON.stringify({ at: new Date().toISOString(), ...entry }) + "\n",
+    );
   } catch {
     /* logging must never break a transmission */
   }
@@ -123,7 +120,7 @@ async function speak(text, session) {
         environment: session.environment,
       }),
       new Promise((_, reject) =>
-        setTimeout(() => reject(new Error("tts timeout")), 8000)
+        setTimeout(() => reject(new Error("tts timeout")), 8000),
       ),
     ]);
     return {
@@ -150,17 +147,15 @@ function applyVoicePreset(session, requested) {
   const wanted = requested.trim().toLowerCase();
   if (!VOICE_PRESETS.includes(wanted)) return;
   session.voicePreset = wanted;
-  session.voice = voiceForPreset(
-    wanted,
-    session.scenario?.stations?.ai?.voice
-  );
+  session.voice = voiceForPreset(wanted, session.scenario?.stations?.ai?.voice);
 }
 
 /** Shared session-start body so /start, /restart and the legacy route agree. */
 async function prepareSession(mission, { mode, voicePreset, callsign, variant }) {
   const requestedMode = String(mode || "standard").toLowerCase();
   const resolvedMode = MODES.includes(requestedMode) ? requestedMode : null;
-  if (!resolvedMode) return fail(400, "unknown mode", `mode must be one of ${MODES.join(", ")}`);
+  if (!resolvedMode)
+    return fail(400, "unknown mode", `mode must be one of ${MODES.join(", ")}`);
 
   if (resolvedMode === "tutorial") {
     const tutorial = mission.modes?.tutorial;
@@ -230,8 +225,7 @@ async function prepareSession(mission, { mode, voicePreset, callsign, variant })
 }
 
 function sessionBody(prepared) {
-  const { session, firstMessage, step, mission, mode, voicePreset, callsign } =
-    prepared;
+  const { session, firstMessage, step, mission, mode, voicePreset, callsign } = prepared;
   return {
     sessionId: session.id,
     firstMessage,
@@ -249,7 +243,11 @@ function sessionBody(prepared) {
 
 /* -------------------------------------------------------------- turn logic */
 
-async function handleTurn(session, transcript, { dashboardOpen = false, sttMs = 0 } = {}) {
+async function handleTurn(
+  session,
+  transcript,
+  { dashboardOpen = false, sttMs = 0 } = {},
+) {
   session.setDashboardOpen(dashboardOpen);
 
   if (session.restartRequired && session.failed) {
@@ -447,7 +445,11 @@ async function readPlayerText(body) {
       playerText = out.text;
       sttMs = out.ms;
     } catch (err) {
-      return { ok: false, status: 422, body: { error: "could not transcribe audio", detail: err.message } };
+      return {
+        ok: false,
+        status: 422,
+        body: { error: "could not transcribe audio", detail: err.message },
+      };
     }
   }
 
@@ -675,7 +677,7 @@ app.use(
       // revalidation costs one tiny 304.
       res.setHeader("Cache-Control", "no-cache");
     },
-  })
+  }),
 );
 
 app.use((req, res) => {
