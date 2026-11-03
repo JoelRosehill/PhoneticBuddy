@@ -1511,6 +1511,7 @@ function renderBriefing() {
       ? humanizeKey(m.difficulty)
       : t(`level.${m.difficulty}`),
     m.location,
+    m.done || readDone().has(m.id) ? t("map.done") : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -1892,7 +1893,8 @@ async function sendTurn({ text = "", audioBase64 = null, silent = false } = {}) 
     if (data.debrief) {
       state.lastDebrief = data.debrief;
     }
-    if (data.complete && !data.failed && state.mission) {
+    // Tutorial is practice; a mission counts as completed on a real run.
+    if (data.complete && !data.failed && state.mission && state.mode !== "tutorial") {
       markDone(state.mission.id);
       state.mission.done = true;
       const listed = state.missions.find((m) => m.id === state.mission.id);

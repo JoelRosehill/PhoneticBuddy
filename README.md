@@ -154,6 +154,7 @@ npm run format          # apply Prettier
 npm run eval            # operator prompt regression (14 scripted turns)
 node scripts/merge-check.mjs   # catalogue, tutorial walkthrough, master fail+restart, audio
 node scripts/touch-test.mjs    # real touch: pack tap, mission tap, drag
+node scripts/complete-check.mjs # every mission completes when played to its script
 ```
 
 ## How a mission becomes a run
