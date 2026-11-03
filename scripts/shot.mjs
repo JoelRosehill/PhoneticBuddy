@@ -4,7 +4,7 @@
  *
  *   node scripts/shot.mjs <url> <outfile> [width] [height]
  */
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -102,7 +102,23 @@ fs.writeFileSync(out, Buffer.from(shot.result.data, "base64"));
 console.log(`wrote ${out} (${w}x${h} @2x)`);
 
 ws.close();
-edge.kill();
+// Edge forks renderer and GPU children that outlive the launcher; killing the
+// parent alone leaves them running after every capture. Match them by this
+// run's private profile directory instead.
+if (process.platform === "win32") {
+  const dir = path.basename(profile);
+  spawnSync(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-Command",
+      `Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object { $_.CommandLine -like '*${dir}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`,
+    ],
+    { stdio: "ignore", windowsHide: true },
+  );
+} else {
+  edge.kill();
+}
 await sleep(300);
 fs.rm(profile, { recursive: true, force: true }, () => {});
 process.exit(0);

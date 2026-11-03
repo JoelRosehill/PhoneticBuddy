@@ -8,16 +8,12 @@
  * animated with plain CSS.
  */
 
+import { t } from "./i18n.js";
+
 const GEO_URL = "/geo/baltics.json";
 
 const PACK_OPEN = 1.8; // pack point expands into its theme
 const MISSIONS = 25; // individual mission points appear
-
-const DOT_COLOURS = [
-  { dot: "#5fe08c", glow: "rgba(95, 224, 140, .5)" },
-  { dot: "#e8b45c", glow: "rgba(232, 180, 92, .5)" },
-  { dot: "#6fb3ff", glow: "rgba(111, 179, 255, .5)" },
-];
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const mercY = (lat) => {
@@ -58,14 +54,15 @@ export class MissionMap {
         <div class="mappins"></div>
         <div class="maplabels" id="mapLabels"></div>
         <div class="mapcities" id="mapCities"></div>
-        <div class="mapbadge"><span class="mb1" id="mapTop">LATVIA</span><span class="mb2" id="mapPlace">RIGA</span><span class="mb3" id="mapCoords"></span></div>
-        <div class="maploading" id="mapLoading"><i></i>TUNING</div>
-        <button class="mapback" id="mapBack" type="button">‹ LATVIA</button>
+        <div class="mapruler" id="mapRuler"></div>
+        <div class="mapbadge"><span class="mb2" id="mapPlace">Latvia</span><span class="mb1" id="mapTop"></span><span class="mb3" id="mapCoords"></span></div>
+        <div class="maploading" id="mapLoading"><i></i><span id="mapLoadingText"></span></div>
+        <button class="mapback" id="mapBack" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg><span id="mapBackText"></span></button>
         <div class="mapzoom">
-          <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
-          <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
+          <button type="button" data-zoom="in" id="zoomIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
+          <button type="button" data-zoom="out" id="zoomOut"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg></button>
         </div>
-        <div class="maphint" id="mapHint">Pinch or tap a point</div>
+        <div class="maphint" id="mapHint"></div>
       </div>`;
 
     this.stage = this.host.querySelector(".mapstage");
@@ -81,9 +78,12 @@ export class MissionMap {
     this.hint = this.host.querySelector("#mapHint");
     this.back = this.host.querySelector("#mapBack");
     this.loading = this.host.querySelector("#mapLoading");
+    this.ruler = this.host.querySelector("#mapRuler");
+    this.ticks = [];
 
     this.seaLabels = [];
     this.buildSeaLabels();
+    this.relabel();
 
     this.bind();
     if (typeof ResizeObserver === "function") {
@@ -116,6 +116,22 @@ export class MissionMap {
     this.observer?.disconnect();
     if (this.onWinResize) window.removeEventListener("resize", this.onWinResize);
     cancelAnimationFrame(this.frame);
+  }
+
+  /** Static map text in the current language. Pins and labels follow in updatePins. */
+  relabel() {
+    const loading = this.host.querySelector("#mapLoadingText");
+    if (loading) loading.textContent = t("map.loading");
+    this.host.querySelector("#mapBackText").textContent = t("map.latvia");
+    this.host.querySelector("#zoomIn").setAttribute("aria-label", t("map.zoomIn"));
+    this.host.querySelector("#zoomOut").setAttribute("aria-label", t("map.zoomOut"));
+    for (const label of this.seaLabels || []) {
+      label.el.querySelector("span").textContent = t(label.key);
+    }
+    for (const pack of this.packs || []) {
+      for (const m of pack.missionEls) m.labelEl.innerHTML = this.labelHtml(m.mission);
+    }
+    this.updatePins();
   }
 
   /* ----------------------------------------------------------------- input */
@@ -452,33 +468,37 @@ export class MissionMap {
     fine.setAttribute("vector-effect", "non-scaling-stroke");
     this.group.appendChild(fine);
 
-    // A soft halo marks the built-up area once you are inside the city.
-    let defs = this.svg.querySelector("defs");
-    if (!defs) {
-      defs = document.createElementNS(ns, "defs");
-      const gradient = document.createElementNS(ns, "radialGradient");
-      gradient.setAttribute("id", "cityGlow");
-      for (const [offset, opacity] of [
-        ["0%", ".20"],
-        ["55%", ".07"],
-        ["100%", "0"],
-      ]) {
-        const stop = document.createElementNS(ns, "stop");
-        stop.setAttribute("offset", offset);
-        stop.setAttribute("stop-color", "#5fe08c");
-        stop.setAttribute("stop-opacity", opacity);
-        gradient.appendChild(stop);
+    // The sheet ends at its neatline: outside the data box is margin paper,
+    // never a guess at coastline the geometry does not carry.
+    let minLng = Infinity;
+    let maxLng = -Infinity;
+    let minLat = Infinity;
+    let maxLat = -Infinity;
+    for (const country of this.geo.countries) {
+      for (const ring of country.rings) {
+        for (const [lng, lat] of ring) {
+          if (lng < minLng) minLng = lng;
+          if (lng > maxLng) maxLng = lng;
+          if (lat < minLat) minLat = lat;
+          if (lat > maxLat) maxLat = lat;
+        }
       }
-      defs.appendChild(gradient);
-      this.svg.insertBefore(defs, this.svg.firstChild);
     }
-
-    const glow = document.createElementNS(ns, "circle");
-    glow.setAttribute("cx", px(24.1052));
-    glow.setAttribute("cy", py(56.9496));
-    glow.setAttribute("r", "0.00013");
-    glow.setAttribute("fill", "url(#cityGlow)");
-    this.group.appendChild(glow);
+    const x0 = px(minLng);
+    const x1 = px(maxLng);
+    const y0 = py(maxLat);
+    const y1 = py(minLat);
+    const sheet = `M${x0} ${y0}H${x1}V${y1}H${x0}Z`;
+    const off = document.createElementNS(ns, "path");
+    off.setAttribute("d", `M-1 -1H2V2H-1Z${sheet}`);
+    off.setAttribute("fill-rule", "evenodd");
+    off.setAttribute("class", "offsheet");
+    this.group.appendChild(off);
+    const neat = document.createElementNS(ns, "path");
+    neat.setAttribute("d", sheet);
+    neat.setAttribute("class", "neatline");
+    neat.setAttribute("vector-effect", "non-scaling-stroke");
+    this.group.appendChild(neat);
   }
 
   /** Towns keep a close zoom oriented once the coastline is off screen. */
@@ -587,13 +607,12 @@ export class MissionMap {
         mp.type = "button";
         mp.className = "pin mnode";
         mp.style.setProperty("--i", String(i));
-        const hue = DOT_COLOURS[i % DOT_COLOURS.length];
-        mp.style.setProperty("--dot", hue.dot);
-        mp.style.setProperty("--glow", hue.glow);
+        mp.classList.toggle("done", Boolean(mission.done));
+        mp.setAttribute("aria-label", mission.title);
         mp.innerHTML = `
           <span class="pinbody">
             <span class="hit"></span>
-            <span class="dot"></span>
+            <span class="dot">${String(mission.order).padStart(2, "0")}</span>
           </span>`;
         mp.addEventListener("click", (e) => {
           e.stopPropagation();
@@ -607,10 +626,7 @@ export class MissionMap {
         const label = document.createElement("div");
         label.className = "maplabel";
         label.style.setProperty("--i", String(i));
-        label.innerHTML = `<span class="mlabel"><b>${String(mission.order).padStart(
-          2,
-          "0",
-        )}</b>${escapeHtml(mission.title)}</span>`;
+        label.innerHTML = this.labelHtml(mission);
         label.addEventListener("click", (e) => {
           e.stopPropagation();
           if (this.pinMoved > 10) return;
@@ -619,6 +635,7 @@ export class MissionMap {
         this.labelLayer.appendChild(label);
 
         pack.missionEls.push({
+          mission,
           el: mp,
           labelEl: label,
           lat: mission.map.lat,
@@ -636,18 +653,71 @@ export class MissionMap {
   /** Sea names live in the pin layer so they stay a constant screen size. */
   buildSeaLabels() {
     this.seaLabels = [
-      { text: "BALTIC SEA", lat: 57.12, lng: 21.15 },
-      { text: "GULF OF RIGA", lat: 57.96, lng: 23.85 },
+      { key: "map.sea.baltic", lat: 57.12, lng: 21.15 },
+      { key: "map.sea.gulf", lat: 57.96, lng: 23.85 },
     ].map((o) => {
       const el = document.createElement("div");
       el.className = "sealabel";
-      el.innerHTML = `<span>${o.text}</span>`;
+      el.innerHTML = `<span>${escapeHtml(t(o.key))}</span>`;
       this.pinLayer.appendChild(el);
       return { ...o, el };
     });
   }
 
+  labelHtml(mission) {
+    return `<span class="mlabel">${escapeHtml(mission.title)}${
+      mission.done ? `<em>${escapeHtml(t("map.done"))}</em>` : ""
+    }</span>`;
+  }
+
+  /**
+   * The sheet margin: grid values printed where each graticule line meets the
+   * top and left edge. The step tightens as you zoom, like a larger-scale sheet.
+   */
+  drawRuler() {
+    if (!this.ruler || !this.size.w || !this.cam.s) return;
+    const rel = this.rel;
+    const step = rel >= 12 ? 0.25 : rel >= 3 ? 0.5 : 1;
+    const lngAt = (x) => ((x - this.cam.tx) / this.cam.s) * 360 - 180;
+    const latAt = (y) => {
+      const wy = (y - this.cam.ty) / this.cam.s;
+      return Math.asin(Math.tanh((0.5 - wy) * 2 * Math.PI)) * (180 / Math.PI);
+    };
+    const fmt = (v, pos, neg) => {
+      const abs = Math.abs(v);
+      const deg = Math.floor(abs + 1e-9);
+      const min = Math.round((abs - deg) * 60);
+      return `${deg}\u00b0${min ? String(min).padStart(2, "0") + "\u2032" : ""}${v >= 0 ? pos : neg}`;
+    };
+
+    const wanted = [];
+    const l0 = Math.ceil(lngAt(40) / step) * step;
+    for (let lng = l0; lng <= lngAt(this.size.w - 24); lng += step) {
+      wanted.push({ cls: "lng", text: fmt(lng, "E", "W"), at: this.screenOf(57, lng).x });
+    }
+    const a0 = Math.floor(latAt(40) / step) * step;
+    for (let lat = a0; lat >= latAt(this.size.h - 24); lat -= step) {
+      wanted.push({ cls: "lat", text: fmt(lat, "N", "S"), at: this.screenOf(lat, 24).y });
+    }
+
+    while (this.ticks.length < wanted.length) {
+      const el = document.createElement("span");
+      this.ruler.appendChild(el);
+      this.ticks.push(el);
+    }
+    this.ticks.forEach((el, i) => {
+      const w = wanted[i];
+      el.hidden = !w;
+      if (!w) return;
+      el.className = `tick ${w.cls}`;
+      el.textContent = w.text;
+      el.style.left = w.cls === "lng" ? `${w.at}px` : "";
+      el.style.top = w.cls === "lat" ? `${w.at}px` : "";
+    });
+  }
+
   updatePins() {
+    this.drawRuler();
     if (!this.packs.length) return;
 
     const rel = this.rel;
@@ -697,7 +767,7 @@ export class MissionMap {
       // pack wears one; zooming in separates them enough for both. A chip is
       // also dropped when its point sits under the fixed corner chrome.
       const clearOfChrome =
-        p.x > 12 && p.x < this.size.w - 12 && p.y > 132 && p.y < this.size.h - 12;
+        p.x > 30 && p.x < this.size.w - 12 && p.y > 150 && p.y < this.size.h - 12;
       pack.el.classList.toggle("chip", clearOfChrome && (isLead || !multi || rel >= 2.6));
 
       // Labels depend on how far apart the points actually are on screen, not
@@ -730,7 +800,7 @@ export class MissionMap {
     }
 
     if (this.place) {
-      this.place.textContent = open && lead?.city ? lead.city.toUpperCase() : "RIGA";
+      this.place.textContent = open && lead?.city ? lead.city : t("map.latvia");
     }
     if (this.coords) {
       if (rel >= 2.2) {
@@ -744,14 +814,12 @@ export class MissionMap {
       }
     }
     if (this.badgeTop) {
-      this.badgeTop.textContent = open && lead ? lead.label.toUpperCase() : "LATVIA";
+      this.badgeTop.textContent = open && lead ? lead.label : "";
     }
     if (this.hint) {
-      this.hint.textContent = showMissions
-        ? "Tap a mission to begin"
-        : open
-          ? "Tap the pack to spread it"
-          : "Tap a pack to open";
+      this.hint.textContent = t(
+        showMissions ? "map.hint.missions" : open ? "map.hint.pack" : "map.hint.packs",
+      );
     }
   }
 
