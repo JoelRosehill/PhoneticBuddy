@@ -24,8 +24,13 @@ in character — through the same radio.
     the run, tells you exactly what was wrong, and requires a restart.
 - **A briefing that teaches.** Situation, what to expect step by step, worked
   radio examples, a mission plan with checkpoints, and the mode selector.
-- **Instructions while you talk.** The in-mission BRIEF panel is non-modal:
-  push-to-talk and typed transmissions stay live while it is open.
+- **A brief for the run, not a script.** The in-mission Brief holds only what the
+  run needs: callsigns, net, time, the authentication table and your figures
+  (from `player_intel_template`, minus its notes). It fills the screen and
+  push-to-talk stays live while it is open. The briefing before the mission is
+  where the theory lives.
+- **No text on the net by default.** The radio screen is just the handset; the
+  Log button shows the transcript and the choice is saved on the device.
 - **Field conditions.** Rain, fire, explosions, weak signal, static and stutter,
   mixed in the browser. Every net has an analog channel by default (hiss, crackle, squelch,
   the odd drop-out); missions add ambience and firing from a sound catalogue.

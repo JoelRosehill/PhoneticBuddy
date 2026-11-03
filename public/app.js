@@ -135,6 +135,8 @@ const state = {
   masterMistakes: [],
   restartRequired: false,
   locked: false,
+  logOn: readLogPref(),
+  view: "viewMissions",
 };
 
 let ctx = null;
@@ -1318,76 +1320,6 @@ function planHtml() {
     </section>`;
 }
 
-function variablesHtml(variables, label = t("packet.title"), note = "") {
-  const vars = variables && typeof variables === "object" ? variables : {};
-  const authRows = [];
-
-  if (vars.challenge && vars.reply) {
-    authRows.push([String(vars.challenge), String(vars.reply)]);
-  }
-  if (vars.decoy_challenge && vars.decoy_reply) {
-    authRows.push([String(vars.decoy_challenge), String(vars.decoy_reply)]);
-  }
-  if (
-    vars.authentication_pairs &&
-    typeof vars.authentication_pairs === "object" &&
-    !Array.isArray(vars.authentication_pairs)
-  ) {
-    for (const [challenge, reply] of Object.entries(vars.authentication_pairs)) {
-      authRows.push([String(challenge), String(reply)]);
-    }
-  }
-
-  const skip = new Set();
-  if (authRows.length) {
-    skip.add("challenge");
-    skip.add("reply");
-    skip.add("decoy_challenge");
-    skip.add("decoy_reply");
-    skip.add("authentication_pairs");
-  }
-  const rest = Object.fromEntries(Object.entries(vars).filter(([key]) => !skip.has(key)));
-  const rows = flattenVariables(rest);
-
-  if (!rows.length && !authRows.length && !note) return "";
-
-  return `<section class="section">
-      <h2>${esc(label)}</h2>
-      ${
-        rows.length
-          ? `<div class="packet">
-        ${rows
-          .map(
-            ([key, value]) => `<div class="prow">
-              <span class="k">${esc(humanizeKey(key))}</span>
-              <span class="v">${esc(interpolateText(value))}</span>
-            </div>`,
-          )
-          .join("")}
-      </div>`
-          : ""
-      }
-      ${
-        authRows.length
-          ? `<div class="authtable">
-              <div class="authrow head"><span>${esc(t("packet.ifChallenged"))}</span><span>${esc(
-                t("packet.reply"),
-              )}</span></div>
-              ${authRows
-                .map(
-                  ([challenge, reply]) =>
-                    `<div class="authrow"><span>${esc(
-                      interpolateText(challenge),
-                    )}</span><span>${esc(interpolateText(reply))}</span></div>`,
-                )
-                .join("")}
-            </div>`
-          : ""
-      }
-      ${note ? `<p class="pnote">${esc(interpolateText(note))}</p>` : ""}
-    </section>`;
-}
-
 function environmentHtml(env, label = t("brief.conditions"), { sample = false } = {}) {
   const scape = normalizeEnvironment(env || {});
   if (isDefaultSoundscape(scape)) return "";
@@ -1533,6 +1465,7 @@ function renderBriefing() {
 
       ${expectHtml()}
       ${examplesHtml()}
+      ${prowordsHtml()}
       ${planHtml()}
       ${environmentHtml(m.environment, t("brief.conditions"), { sample: true })}
 
@@ -1690,12 +1623,31 @@ function renderLegend() {
   host.classList.remove("hidden");
 }
 
-function setNow(who, text, { silent = false } = {}) {
-  const card = $("nowCard");
-  $("nowWho").textContent = who || "";
-  $("nowText").textContent = text || "";
-  card.classList.toggle("silent", silent);
-  card.classList.toggle("hidden", !text || state.mode === "tutorial");
+/** The transcript is opt-in: on a real net no text appears, so it starts hidden. */
+function readLogPref() {
+  try {
+    return localStorage.getItem("pb-log") === "1";
+  } catch {
+    return false;
+  }
+}
+
+function applyLog() {
+  const on = state.logOn;
+  $("log").classList.toggle("hidden", !on);
+  $("viewRadio").classList.toggle("log-on", on);
+  $("logToggle").setAttribute("aria-pressed", String(on));
+  if (on) $("log").lastElementChild?.scrollIntoView({ block: "end" });
+}
+
+function toggleLog() {
+  state.logOn = !state.logOn;
+  try {
+    localStorage.setItem("pb-log", state.logOn ? "1" : "0");
+  } catch {
+    /* storage may be blocked */
+  }
+  applyLog();
 }
 
 /**
@@ -1719,10 +1671,8 @@ function logOperatorOpening(firstMessage) {
   if (missionExpectsPlayerFirst()) {
     // The briefing says the player opens the net, so the server's fallback
     // line is guidance, not traffic. Never show or speak it as the operator.
-    setNow("", t("radio.silent"), { silent: true });
     return;
   }
-  setNow(state.mission.operatorCallsign, interpolateText(firstMessage));
   addLog({
     type: "op",
     who: state.mission.operatorCallsign,
@@ -1740,7 +1690,7 @@ function enterRadio(firstMessage) {
   $("modeChip").classList.remove("hidden");
   $("netGrid").textContent = gridRef(state.mission?.map);
   setLatency(null);
-  setNow("", "");
+  applyLog();
   closeTypeForm();
   show("viewRadio");
   setRadioStatus("radio.netOpen");
@@ -1856,13 +1806,13 @@ async function sendTurn({ text = "", audioBase64 = null, silent = false } = {}) 
 
     if (data.reply) {
       setRadioStatus("radio.rx", "rx");
-      setNow(state.mission.operatorCallsign || "OPERATOR", interpolateText(data.reply));
       addLog({
         type: "op",
         who: state.mission.operatorCallsign || "OPERATOR",
         text: interpolateText(data.reply),
         tag: data.signal ? String(data.signal).toUpperCase() : null,
-        hint: data.instructor || data.hint || null,
+        // Coaching belongs to the tutorial; standard and master run without hints.
+        hint: state.mode === "tutorial" ? data.instructor || data.hint || null : null,
       });
       setLatency(data.timing || null);
       await speakOperator({ audio: data.audio, text: interpolateText(data.reply) });
@@ -2044,21 +1994,6 @@ function tutorialFeedbackBlock(feedback) {
     </div>`;
 }
 
-function tutorialDashboardHtml() {
-  const { step, index, total } = currentTutorialStep();
-  const feedback = state.tutorialFeedback;
-  if (!step && !feedback) return "";
-  const complete = !step && total > 0 && index >= total;
-  return `<section class="section">
-      <h2>${esc(t("tut.title"))}</h2>
-      <div class="tutdash">
-        ${tutorialFeedbackBlock(feedback)}
-        ${tutorialStepBlock(step, index, total)}
-        ${complete ? `<p class="pnote">${esc(t("tut.complete"))}</p>` : ""}
-      </div>
-    </section>`;
-}
-
 function renderTutorial() {
   const card = $("tutorialCard");
   if (!card) return;
@@ -2192,7 +2127,6 @@ async function restartSession() {
 
     $("log").innerHTML = "";
     setLatency(null);
-    setNow("", "");
     renderMasterPanel();
     addLog({
       type: "sys",
@@ -2214,25 +2148,91 @@ async function restartSession() {
 
 /* -------------------------------------------------------------- dashboard */
 
+/** Packet fields that are instructions, or repeat the net details above. */
+const BRIEF_SKIP = new Set([
+  "note",
+  "radio_note",
+  "callsign_spelling",
+  "authentication_pairs",
+]);
+
+function rowsHtml(rows) {
+  return `<div class="packet">${rows
+    .filter(([, value]) => value)
+    .map(
+      ([key, value]) => `<div class="prow">
+          <span class="k">${esc(key)}</span>
+          <span class="v">${esc(value)}</span>
+        </div>`,
+    )
+    .join("")}</div>`;
+}
+
+function intelLabel(key) {
+  const k = `intel.${key}`;
+  return t(k) === k ? humanizeKey(key) : t(k);
+}
+
+/** Callsigns, net and time: who is on this net and when. */
+function netHtml() {
+  const m = state.mission;
+  return `<section class="section">
+      <h2>${esc(t("brief.net"))}</h2>
+      ${rowsHtml([
+        [t("brief.you"), state.callsign],
+        [t("brief.station"), m.operatorCallsign],
+        [t("brief.netName"), m.net?.name],
+        [t("brief.channel"), m.net?.channel],
+        [t("brief.time"), interpolateText(state.packet?.time || "")],
+      ])}
+    </section>`;
+}
+
+/** The authentication table, when the run has one. */
+function authHtml(intel) {
+  const pairs = intel?.authentication_pairs;
+  if (!pairs || typeof pairs !== "object") return "";
+  const rows = Object.entries(pairs).map(
+    ([challenge, reply]) =>
+      `<div class="authrow"><span>${esc(interpolateText(challenge))}</span><span>${esc(
+        interpolateText(reply),
+      )}</span></div>`,
+  );
+  return `<section class="section">
+      <h2>${esc(t("brief.auth"))}</h2>
+      <div class="authtable">
+        <div class="authrow head"><span>${esc(t("packet.ifChallenged"))}</span><span>${esc(
+          t("packet.reply"),
+        )}</span></div>
+        ${rows.join("")}
+      </div>
+    </section>`;
+}
+
+/** Grids, strengths and figures from the player's packet, never the operator's. */
+function figuresHtml(intel) {
+  const rows = Object.entries(intel || {})
+    .filter(([key, value]) => !BRIEF_SKIP.has(key) && typeof value !== "object")
+    .map(([key, value]) => [intelLabel(key), interpolateText(value)]);
+  if (!rows.length) return "";
+  return `<section class="section">
+      <h2>${esc(t("packet.title"))}</h2>
+      ${rowsHtml(rows)}
+    </section>`;
+}
+
 function buildDashboardHtml() {
   const m = state.mission;
   if (!m) return "";
+  const intel = state.packet?.intel || {};
 
   return `
     <div class="dashmission">
       <h3>${esc(m.title)}</h3>
-      <p class="pnote">${esc(interpolateText(m.briefing.overview))}</p>
     </div>
-    ${state.mode === "tutorial" ? tutorialDashboardHtml() : ""}
-    ${variablesHtml(
-      state.packet?.variables || state.packet?.intel || m.variables,
-      t("packet.title"),
-      state.packet?.intel?.note || "",
-    )}
-    ${planHtml()}
-    ${prowordsHtml()}
-    ${expectHtml()}
-    ${examplesHtml({ all: true })}
+    ${netHtml()}
+    ${authHtml(intel)}
+    ${figuresHtml(intel)}
     ${environmentHtml(state.environment || m.environment)}
     ${voiceSectionHtml("dashVoice")}
     <section class="section">
@@ -2282,6 +2282,7 @@ function openDashboard() {
   $("sideTabLabel").dataset.i18n = "radio.closeBrief";
   $("sideTabLabel").textContent = t("radio.closeBrief");
   $("sideTab").setAttribute("aria-expanded", "true");
+  $("viewRadio").classList.add("brief-open");
   renderDashboard();
   renderTutorial();
 }
@@ -2296,6 +2297,7 @@ function closeDashboard() {
   $("sideTabLabel").dataset.i18n = "radio.brief";
   $("sideTabLabel").textContent = t("radio.brief");
   $("sideTab").setAttribute("aria-expanded", "false");
+  $("viewRadio").classList.remove("brief-open");
   renderTutorial();
 }
 
@@ -2528,6 +2530,7 @@ async function boot() {
   await loadMissions();
 
   $("sideTab").onclick = toggleDashboard;
+  $("logToggle").onclick = toggleLog;
   $("dashClose").onclick = closeDashboard;
 
   $("debriefBtn").onclick = () => showDebrief();

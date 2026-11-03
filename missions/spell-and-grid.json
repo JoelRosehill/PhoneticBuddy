@@ -8,11 +8,11 @@
   "difficulty": "intro",
 
   "briefing": {
-    "overview": "You are {{player_callsign}}, holding the forward slope of a wooded ridge west of Riga. The net is up, but HQ's board is wrong: it has your callsign misspelled and your grid marked as a guess. HQ will ask you to spell your callsign with I SPELL, and you answer with the NATO words that make up your callsign. HQ accepts your spelling, admits the board was wrong, and then asks for your grid. You pass it one digit at a time. HQ reads it back and closes the net with OUT. Everything you say is being written down, so accuracy matters more than speed.",
+    "overview": "You are {{player_callsign}}, holding the forward slope of a wooded ridge west of Riga. The net is up, but HQ's board is wrong: it has your callsign misspelled and your grid marked as a guess. HQ will ask you to spell your callsign, and you answer I SPELL followed by the words of your callsign. HQ accepts your spelling, admits the board was wrong, and then asks for your grid. You pass it one digit at a time. HQ reads it back and closes the net with OUT. Everything you say is being written down, so accuracy matters more than speed.",
     "expect": [
       "You check in first with BRAVO TWO ONE, THIS IS, your callsign, OVER.",
-      "HQ asks you to spell your callsign. The request begins with I SPELL.",
-      "Your callsign is already stored as NATO words, so you say each word separately: ALPHA, BRAVO, CHARLIE, and so on. Digits are spoken as WUN, TOO, TREE, FOWER, FIFE, SIX, SEVEN, AIT, NINER.",
+      "HQ asks: SPELL YOUR CALLSIGN, OVER. You answer with I SPELL and then the words of your callsign.",
+      "Say each word of your callsign separately, exactly as it is set: a letter is its NATO word (ALPHA, BRAVO), a digit is its digit word (WUN, TOO, TREE, FOWER, FIFE, SIX, SEVEN, AIT, NINER).",
       "HQ's board shows a different callsign. That board is the thing that is wrong; your spelling is correct and HQ will say so.",
       "HQ then asks for your grid. Pass it digit by digit, never as one number.",
       "HQ may ask SAY AGAIN once before accepting the grid. I SAY AGAIN introduces the repeat.",
@@ -25,9 +25,9 @@
         "explain": "Name the station you want, then THIS IS, then your own callsign. OVER means you have finished and expect HQ to reply. You do not need a reason to call; checking in is enough."
       },
       {
-        "prompt": "{{player_callsign}}, THIS IS BRAVO TWO ONE, I SPELL YOUR CALLSIGN, OVER.",
+        "prompt": "{{player_callsign}}, THIS IS BRAVO TWO ONE, SPELL YOUR CALLSIGN, OVER.",
         "reply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, I SPELL {{player_callsign}}, OVER.",
-        "explain": "I SPELL announces that the next words are letters. Your callsign is already stored as NATO words, so say each word separately and clearly. Do not say the letters A-L-P-H-A, and do not run the words together. Each word is one letter."
+        "explain": "HQ asked you to spell. I SPELL announces that what follows is spelled out, so it comes from you, the station spelling. Say each word of your callsign separately and clearly: one word per letter or digit. Do not spell the words themselves (A-L-P-H-A), and do not run them together."
       },
       {
         "prompt": "{{player_callsign}}, THIS IS BRAVO TWO ONE, ROGER, CALLSIGN CORRECT, MY BOARD WAS WRONG, SEND YOUR GRID, OVER.",
@@ -63,7 +63,7 @@
           "hint": "Called station, THIS IS, your callsign, OVER."
         },
         {
-          "radioMessage": "{{player_callsign}}, THIS IS BRAVO TWO ONE, I SPELL YOUR CALLSIGN, OVER.",
+          "radioMessage": "{{player_callsign}}, THIS IS BRAVO TWO ONE, SPELL YOUR CALLSIGN, OVER.",
           "expectedReply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, I SPELL {{player_callsign}}, OVER.",
           "explanation": "I SPELL means the words that follow are letters, one NATO word per letter. Your callsign is already in that form: {{player_callsign}}. Say each word as a separate word, slowly and clearly. The mistake to avoid is saying the written letters instead of the phonetic words.",
           "hint": "I SPELL, then each NATO word in your callsign, then OVER."

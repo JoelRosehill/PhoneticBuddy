@@ -547,7 +547,7 @@ legacy block, so both must describe the same mission.
 | `completion_criteria` | Machine-readable conditions for `complete=true`. |
 | `common_errors` | What the operator watches for. Never listed to the player. |
 | `ground_truth_template` | Everything the operator knows and must not contradict. |
-| `player_intel_template` | The player's packet: grids, codes, notes. |
+| `player_intel_template` | The player's packet, shown in the in-mission Brief: grids, strengths, `authentication_pairs`. Keys named `note` or `radio_note` are not shown there; put instructions in the briefing instead. Label new keys in `public/i18n.js` (`intel.<key>`). |
 | `fixed_details` | Values that never change: HQ grid, adjustment, weather. |
 
 ### `variants`

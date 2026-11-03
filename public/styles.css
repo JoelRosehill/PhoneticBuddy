@@ -784,8 +784,8 @@ main {
   margin: -15px 0 0 -15px;
   border-radius: 50%;
   background: conic-gradient(var(--packc) calc(var(--prog) * 1turn), var(--rule) 0);
-  -webkit-mask: radial-gradient(circle, transparent 11.5px, #000 12px);
-  mask: radial-gradient(circle, transparent 11.5px, #000 12px);
+  -webkit-mask: radial-gradient(circle, transparent 11.5px, var(--ink) 12px);
+  mask: radial-gradient(circle, transparent 11.5px, var(--ink) 12px);
   pointer-events: none;
 }
 .pin.pack .plabel {
@@ -1576,6 +1576,70 @@ details[open] > summary .more {
 }
 .lat:empty {
   display: none;
+}
+.logbtn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 3px 10px;
+  border-radius: var(--radius);
+  border: 1.5px solid var(--ink);
+  font-family: var(--display);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.logbtn svg {
+  width: 18px;
+  height: 18px;
+}
+.logbtn[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* Without the log the screen is just the radio, set larger in the middle. */
+#viewRadio:not(.log-on):not(.brief-open) .dock {
+  flex: 1 1 auto;
+  align-items: center;
+}
+#viewRadio:not(.log-on):not(.brief-open) .handset {
+  width: 150px;
+  height: 314px;
+}
+/* The Brief takes the whole screen above the radio; push-to-talk stays live. */
+#viewRadio.brief-open .dashboard {
+  flex: 1 1 auto;
+  max-height: none;
+}
+#viewRadio.brief-open .log,
+#viewRadio.brief-open .legend {
+  display: none;
+}
+/* With the Brief open the radio shrinks to a strip; the handset still keys. */
+#viewRadio.brief-open .dock {
+  padding-top: 4px;
+  padding-bottom: calc(4px + env(safe-area-inset-bottom));
+}
+#viewRadio.brief-open .handset {
+  width: 58px;
+  height: 121px;
+}
+#viewRadio.brief-open .hs-lcd {
+  opacity: 0;
+}
+#viewRadio.brief-open .dockbtn {
+  min-height: 44px;
+  flex-direction: row;
+  justify-content: center;
+}
+#viewRadio.brief-open .ptthint {
+  display: none;
+}
+#viewRadio.brief-open .dashmission h3 {
+  font-size: 20px;
 }
 
 /* The transmission on the net right now, at full size. */
