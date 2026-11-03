@@ -437,7 +437,7 @@ async function client(voice) {
 }
 
 function synthWith(tts, text, prosody) {
-  return new Promise(async (resolve, reject) => {
+  return new Promise((resolve, reject) => {
     try {
       const chunks = [];
       const { audioStream } = tts.toStream(text, prosody);
@@ -608,12 +608,19 @@ export async function synthesize(text, opts = {}, extra = {}) {
   }
 }
 
+/**
+ * Pre-render the stock phrases for every preset. Real turns always carry a
+ * preset, and the preset is part of the cache key, so warming without one
+ * would fill the cache with files no transmission ever asks for.
+ */
 export async function warmCache() {
-  for (const phrase of STOCK) {
-    try {
-      await synthesize(phrase);
-    } catch (err) {
-      console.warn("[tts] warm failed:", phrase, err.message);
+  for (const voicePreset of VOICE_PRESET_IDS) {
+    for (const phrase of STOCK) {
+      try {
+        await synthesize(phrase, { voicePreset, environment: { weather: "clear" } });
+      } catch (err) {
+        console.warn("[tts] warm failed:", voicePreset, phrase, err.message);
+      }
     }
   }
   // Exercise the socket once so the first real transmission is not paying

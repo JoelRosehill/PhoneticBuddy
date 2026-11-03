@@ -12,7 +12,6 @@ const GEO_URL = "/geo/baltics.json";
 
 const PACK_OPEN = 1.8; // pack point expands into its theme
 const MISSIONS = 25; // individual mission points appear
-const FOCUS = 90; // where tapping the pack lands
 
 const DOT_COLOURS = [
   { dot: "#5fe08c", glow: "rgba(95, 224, 140, .5)" },
@@ -361,8 +360,6 @@ export class MissionMap {
   drawLand() {
     const ns = "http://www.w3.org/2000/svg";
     while (this.group.firstChild) this.group.removeChild(this.group.firstChild);
-
-    const box = this.geo.box;
 
     for (const country of this.geo.countries) {
       const path = document.createElementNS(ns, "path");

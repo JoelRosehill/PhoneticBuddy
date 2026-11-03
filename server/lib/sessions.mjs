@@ -112,6 +112,7 @@ export class Session {
     this.dashboardOpen = false;
     this.history = [];
     this.created = Date.now();
+    this.lastSeen = this.created;
     this.turns = 0;
     this.completed = false;
     this.failed = null;
@@ -438,23 +439,55 @@ export class Session {
 
 const sessions = new Map();
 const IDLE_MS = 1000 * 60 * 90;
+const MAX_SESSIONS = Number(process.env.MAX_SESSIONS || 500);
+
+/** Drop every session idle for longer than IDLE_MS. Returns how many went. */
+export function sweepSessions(now = Date.now()) {
+  let dropped = 0;
+  for (const [id, s] of sessions) {
+    if (now - s.lastSeen > IDLE_MS) {
+      sessions.delete(id);
+      dropped += 1;
+    }
+  }
+  return dropped;
+}
+
+// Abandoned tabs never call back, so idle sessions are swept on a timer
+// rather than only when someone asks for them.
+setInterval(sweepSessions, 1000 * 60 * 5).unref();
 
 export function newSession(mission, run, options = {}) {
+  if (sessions.size >= MAX_SESSIONS) {
+    sweepSessions();
+    // Still full: evict the least recently used. Map order is insertion
+    // order, and getSession re-inserts, so the first entry is the stalest.
+    if (sessions.size >= MAX_SESSIONS) sessions.delete(sessions.keys().next().value);
+  }
   const s = new Session(mission, run, options);
   sessions.set(s.id, s);
   return s;
 }
 
+/** Look up a live session. Any lookup counts as activity. */
 export function getSession(id) {
   const s = sessions.get(id);
   if (!s) return null;
-  if (Date.now() - s.created > IDLE_MS) {
+  const now = Date.now();
+  if (now - s.lastSeen > IDLE_MS) {
     sessions.delete(id);
     return null;
   }
+  s.lastSeen = now;
+  sessions.delete(id);
+  sessions.set(id, s);
   return s;
 }
 
 export function dropSession(id) {
   sessions.delete(id);
+}
+
+export function sessionCount() {
+  return sessions.size;
 }

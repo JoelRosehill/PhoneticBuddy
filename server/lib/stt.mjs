@@ -8,8 +8,10 @@ import { ROOT } from "./prompt.mjs";
 
 const run = promisify(execFile);
 
-const BIN = path.join(ROOT, "bin", "whisper", "Release", "whisper-cli.exe");
-const MODEL = path.join(ROOT, "models", "ggml-base.en.bin");
+const BIN =
+  process.env.WHISPER_BIN ||
+  path.join(ROOT, "bin", "whisper", "Release", "whisper-cli.exe");
+const MODEL = process.env.WHISPER_MODEL || path.join(ROOT, "models", "ggml-base.en.bin");
 const THREADS = Math.max(2, Math.min(6, os.cpus().length - 2));
 
 const DIGIT_WORDS = {
@@ -29,7 +31,6 @@ const SPELLING_FIXES = [
   [/\bALFA\b/g, "ALPHA"],
   [/\bJULIET\b/g, "JULIETT"],
   [/\bX[\s-]?RAY\b/g, "XRAY"],
-  [/\bWUN\b/g, "WUN"],
 ];
 
 /** Whisper writes "2-1" and "Alpha 1-1"; the net speaks TREE FOWER FIFE. */
@@ -56,18 +57,28 @@ export function sttAvailable() {
   return fs.existsSync(BIN) && fs.existsSync(MODEL);
 }
 
+/* whisper.cpp already uses most of the CPU for one clip, so two players
+   talking at once are transcribed one after the other, not side by side. */
+let queue = Promise.resolve();
+
 /**
  * Browser sends 16 kHz mono 16-bit PCM WAV. whisper.cpp reads WAV directly,
  * so there is no ffmpeg step anywhere in the pipeline.
  */
-export async function transcribe(wavBuffer) {
+export function transcribe(wavBuffer) {
+  const job = queue.then(() => runWhisper(wavBuffer));
+  queue = job.catch(() => {});
+  return job;
+}
+
+async function runWhisper(wavBuffer) {
   if (!sttAvailable()) throw new Error("whisper binary or model missing");
 
   const id = crypto.randomBytes(8).toString("hex");
   const wav = path.join(os.tmpdir(), `pb-${id}.wav`);
 
   try {
-    fs.writeFileSync(wav, wavBuffer);
+    await fs.promises.writeFile(wav, wavBuffer);
     const started = Date.now();
     const { stdout } = await run(
       BIN,

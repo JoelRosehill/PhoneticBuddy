@@ -184,7 +184,6 @@ export function isValidDetail(type, raw) {
 }
 
 async function aiDetails(fields) {
-  const types = [...new Set(Object.values(fields))];
   const keys = Object.entries(fields)
     .map(([name, type]) => `${name} (${type}, shape e.g. ${example(type)})`)
     .join("\n");

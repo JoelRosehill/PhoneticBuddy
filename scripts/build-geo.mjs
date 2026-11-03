@@ -42,9 +42,6 @@ const inFeature = ([lng, lat]) =>
   lat >= FEATURES.minLat &&
   lat <= FEATURES.maxLat;
 
-const inBox = ([lng, lat]) =>
-  lng >= CLIP.minLng && lng <= CLIP.maxLng && lat >= CLIP.minLat && lat <= CLIP.maxLat;
-
 /** Sutherland-Hodgman against the clip box. */
 function clipRing(ring, box = CLIP) {
   const edges = [

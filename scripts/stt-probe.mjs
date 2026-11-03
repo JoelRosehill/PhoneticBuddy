@@ -43,7 +43,7 @@ function parseWav(buf) {
   return { fmt, data };
 }
 
-function toSamples(buf, fmt) {
+function toSamples(buf) {
   const n = Math.floor(buf.length / 2);
   const out = new Float32Array(n);
   for (let i = 0; i < n; i++) out[i] = buf.readInt16LE(i * 2) / 32768;
@@ -84,7 +84,7 @@ function encodeWav16(samples, rate) {
 }
 
 const { fmt, data } = parseWav(raw);
-const mono = toSamples(data, fmt);
+const mono = toSamples(data);
 const resampled = resample(mono, fmt.rate, 16000);
 const wav = encodeWav16(resampled, 16000);
 console.log(`source ${fmt.rate}Hz ${mono.length} samples -> ${resampled.length} @16k`);
