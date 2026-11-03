@@ -5,7 +5,8 @@ import crypto from "node:crypto";
 import { ROOT, systemPrompt, scenarioBlock } from "./lib/prompt.mjs";
 import { operatorTurn, debrief, deepseekConfigured } from "./lib/deepseek.mjs";
 import { synthesize, warmCache } from "./lib/tts.mjs";
-import { transcribe, sttAvailable } from "./lib/stt.mjs";
+import { transcribe, sttAvailable, normaliseTranscript } from "./lib/stt.mjs";
+import { correctRadioText } from "./lib/radiotext.mjs";
 import {
   publicMissions,
   publicMission,
@@ -18,7 +19,7 @@ import {
 } from "./lib/missions.mjs";
 import { parseCallsign, safeCallsign, DEFAULT_CALLSIGN } from "./lib/callsign.mjs";
 import { newSession, getSession, dropSession, sessionCount } from "./lib/sessions.mjs";
-import { validateRadioFormat } from "./lib/comm-format.mjs";
+import { validateRadioFormat, tokenizeTransmission } from "./lib/comm-format.mjs";
 import { rateLimit } from "./lib/rate-limit.mjs";
 
 if (!deepseekConfigured()) {
@@ -448,32 +449,57 @@ async function handleTurn(
   };
 }
 
-async function readPlayerText(body) {
-  const hasTranscript =
-    body?.transcript !== undefined && String(body.transcript).trim().length > 0;
-  const raw = hasTranscript ? body.transcript : body?.text;
-  let playerText = String(raw ?? "").trim();
-  let sttMs = 0;
+/** The stations on this net, as the corrector should expect to hear them. */
+function netCallsigns(session) {
+  return [
+    session?.scenario?.stations?.ai?.callsign,
+    session?.scenario?.stations?.player?.callsign,
+  ]
+    .filter(Boolean)
+    .map((written) => ({ said: tokenizeTransmission(written).join(" "), written }));
+}
 
-  if (!playerText && body?.audioBase64) {
+/**
+ * What the player transmitted. Recorded audio goes to whisper first: the
+ * browser's own dictation is generic English ("Bro 21", "two flower") and is
+ * only a fallback when whisper hears nothing. Speech is then corrected
+ * against the radio vocabulary; typed text is taken exactly as written.
+ */
+async function readPlayerText(body, session) {
+  const typed = String(body?.text ?? "").trim();
+  const dictated = String(body?.transcript ?? "").trim();
+  const callsigns = netCallsigns(session);
+  let sttMs = 0;
+  let heard = "";
+
+  if (body?.audioBase64 && sttAvailable()) {
     try {
-      const wav = Buffer.from(body.audioBase64, "base64");
-      const out = await transcribe(wav);
-      playerText = out.text;
+      const out = await transcribe(Buffer.from(body.audioBase64, "base64"));
+      heard = out.text;
       sttMs = out.ms;
     } catch (err) {
-      return {
-        ok: false,
-        status: 422,
-        body: { error: "could not transcribe audio", detail: err.message },
-      };
+      log({ event: "stt_error", sessionId: session?.id, message: err.message });
     }
   }
 
-  if (!playerText) {
-    return { ok: false, status: 422, body: { error: "nothing to transmit" } };
+  const speech = heard || (body?.source === "typed" ? "" : dictated);
+  if (speech) {
+    return {
+      ok: true,
+      text: correctRadioText(normaliseTranscript(speech), { callsigns }),
+      raw: speech,
+      sttMs,
+    };
   }
-  return { ok: true, text: playerText, sttMs };
+  const text = typed || dictated;
+  if (!text) {
+    return {
+      ok: false,
+      status: 422,
+      body: { error: "nothing heard: hold the key while you speak" },
+    };
+  }
+  return { ok: true, text, sttMs };
 }
 
 /* ----------------------------------------------------------------- routes */
@@ -508,8 +534,18 @@ app.get("/api/missions/:id", (req, res) => {
 async function respondTurn(session, req, res) {
   if (!session) return res.status(404).json({ error: "session expired, start again" });
 
-  const input = await readPlayerText(req.body || {});
+  const input = await readPlayerText(req.body || {}, session);
   if (!input.ok) return res.status(input.status).json(input.body);
+  if (input.raw) {
+    // What the recogniser heard and what the corrector made of it, for tuning.
+    log({
+      event: "heard",
+      sessionId: session.id,
+      raw: input.raw,
+      text: input.text,
+      sttMs: input.sttMs,
+    });
+  }
 
   applyVoicePreset(session, req.body?.voicePreset);
 

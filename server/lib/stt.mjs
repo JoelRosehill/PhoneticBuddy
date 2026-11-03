@@ -65,13 +65,41 @@ let queue = Promise.resolve();
  * Browser sends 16 kHz mono 16-bit PCM WAV. whisper.cpp reads WAV directly,
  * so there is no ffmpeg step anywhere in the pipeline.
  */
-export function transcribe(wavBuffer) {
-  const job = queue.then(() => runWhisper(wavBuffer));
+export function transcribe(wavBuffer, options = {}) {
+  const job = queue.then(() => runWhisper(wavBuffer, options));
   queue = job.catch(() => {});
   return job;
 }
 
-async function runWhisper(wavBuffer) {
+/**
+ * Whisper conditions on its prompt as if it were the previous sentence, so a
+ * line of real radio traffic with this net's callsigns teaches it the
+ * vocabulary: NATO words, digit words, prowords, and how they are written.
+ */
+export function radioPrompt(callsigns = []) {
+  const [station = "BRAVO TOO WUN", self = "ALPHA WUN WUN"] = callsigns;
+  return [
+    `${station}, THIS IS ${self}, RADIO CHECK, OVER.`,
+    `${self}, THIS IS ${station}, ROGER, LOUD AND CLEAR, AUTHENTICATE TANGO FIFE, OVER.`,
+    `I AUTHENTICATE KILO NINER, OVER. MY LOCATION GRID TOO FOWER SIX WUN TREE SEVEN, OVER.`,
+    "I SPELL. I READ BACK. SAY AGAIN. WILCO. OUT.",
+    "ZERO WUN TOO TREE FOWER FIFE SIX SEVEN AIT NINER.",
+    "ALPHA BRAVO CHARLIE DELTA ECHO FOXTROT GOLF HOTEL INDIA JULIETT KILO LIMA MIKE",
+    "NOVEMBER OSCAR PAPA QUEBEC ROMEO SIERRA TANGO UNIFORM VICTOR WHISKEY XRAY YANKEE ZULU.",
+  ].join(" ");
+}
+
+/** Whisper's own annotations are not speech: [BLANK_AUDIO], (static), [MUSIC]. */
+export function stripAnnotations(text) {
+  return String(text || "")
+    .replace(/\[[^\]]*\]/g, " ")
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/\*[^*]*\*/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+async function runWhisper(wavBuffer, { prompt } = {}) {
   if (!sttAvailable()) throw new Error("whisper binary or model missing");
 
   const id = crypto.randomBytes(8).toString("hex");
@@ -80,34 +108,37 @@ async function runWhisper(wavBuffer) {
   try {
     await fs.promises.writeFile(wav, wavBuffer);
     const started = Date.now();
-    const { stdout } = await run(
-      BIN,
-      [
-        "-m",
-        MODEL,
-        "-f",
-        wav,
-        "-l",
-        "en",
-        "-t",
-        String(THREADS),
-        "-nt",
-        "-np",
-        "--no-prints",
-      ],
-      { timeout: 30000, windowsHide: true, maxBuffer: 4 * 1024 * 1024 },
-    );
+    const args = [
+      "-m",
+      MODEL,
+      "-f",
+      wav,
+      "-l",
+      "en",
+      "-t",
+      String(THREADS),
+      "-sns",
+      "-nt",
+      "-np",
+      "--no-prints",
+    ];
+    if (prompt) args.push("--prompt", prompt);
+    const { stdout } = await run(BIN, args, {
+      timeout: 30000,
+      windowsHide: true,
+      maxBuffer: 4 * 1024 * 1024,
+    });
 
     const text = stdout
       .split(/\r?\n/)
       .map((l) => l.trim())
       .filter((l) => l && !l.startsWith("whisper_") && !l.startsWith("ggml"))
-      .join(" ")
-      .replace(/\[[\d:.\s>-]+\]/g, "")
-      .replace(/\s{2,}/g, " ")
-      .trim();
+      .join(" ");
 
-    return { text: normaliseTranscript(text), ms: Date.now() - started };
+    return {
+      text: normaliseTranscript(stripAnnotations(text)),
+      ms: Date.now() - started,
+    };
   } finally {
     fs.unlink(wav, () => {});
   }

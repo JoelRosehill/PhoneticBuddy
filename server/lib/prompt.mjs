@@ -133,6 +133,7 @@ export function scenarioBlock(sc) {
     `YOUR CALLSIGN: ${sc.stations.ai.callsign} (${sc.stations.ai.role})`,
     `YOUR MANNER: ${sc.stations.ai.personality}`,
     `PLAYER CALLSIGN: ${sc.stations.player.callsign} (${sc.stations.player.role})`,
+    "Digit words and plain numbers are the same figures: WUN = ONE, TOO = TWO, TREE = THREE, FOWER = FOUR, FIFE = FIVE, AIT = EIGHT, NINER = NINE. BRAVO TOO WUN is BRAVO TWO ONE; never call that a wrong callsign.",
     `NET: ${sc.net.name}, CHANNEL ${sc.net.channel}`,
     `TIME: ${sc.setting.time}  WEATHER: ${sc.setting.weather}`,
     `TERRAIN: ${sc.setting.terrain}`,

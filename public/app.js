@@ -663,6 +663,24 @@ function squelch(kind = "open") {
   src.start();
 }
 
+/** Permission before the net opens; a refusal is explained once the radio is up. */
+async function requestMicEarly() {
+  if (state.micReady || !navigator.mediaDevices?.getUserMedia) return;
+  try {
+    state.stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+        channelCount: 1,
+      },
+    });
+    state.micReady = true;
+  } catch {
+    state.micDenied = true;
+  }
+}
+
 async function ensureMic() {
   if (state.micReady) return true;
   setRadioStatus("radio.mic", "wait");
@@ -1528,6 +1546,11 @@ async function startSession() {
   state.preparing = true;
   renderBriefing();
 
+  // This tap is the user gesture the browser needs: unlock audio and ask for
+  // the microphone now, so the first press of the handset just transmits.
+  await initAudio().catch(() => {});
+  await requestMicEarly();
+
   try {
     const res = await fetch("/api/session/start", {
       method: "POST",
@@ -1709,14 +1732,29 @@ function enterRadio(firstMessage) {
   initAudio().catch(() => {});
 }
 
+/** Keep recording this long after the key comes up, so the last word is not clipped. */
+const PTT_TAIL_MS = 320;
+
 async function pressStart() {
-  if (state.busy || state.transmitting || state.restartRequired || !state.sessionId)
+  if (
+    state.busy ||
+    state.transmitting ||
+    state.tailing ||
+    state.restartRequired ||
+    !state.sessionId
+  )
     return;
+  state.keyHeld = true;
   await initAudio();
   if (!(await ensureMic())) return;
+  // The key may have come up while the browser was asking for the mic:
+  // starting now would leave the radio transmitting with no finger on it.
+  if (!state.keyHeld) return;
 
   stopLocalSpeech();
-  startRecognition();
+  // The server's whisper model knows radio speech; the browser's dictation
+  // ("Bro 21", "two flower") is only used when the server has no model.
+  if (!state.serverStt) startRecognition();
   try {
     startCapture();
   } catch {
@@ -1732,11 +1770,16 @@ async function pressStart() {
 }
 
 async function pressEnd() {
+  state.keyHeld = false;
   if (!state.transmitting) return;
   state.transmitting = false;
   $("ptt").classList.remove("active");
-  squelch("close");
   const held = Date.now() - state.txStart;
+  // People let go as they say OVER: record a beat longer than the key.
+  state.tailing = true;
+  await new Promise((resolve) => setTimeout(resolve, PTT_TAIL_MS));
+  state.tailing = false;
+  squelch("close");
   const samples = stopCapture();
   const transcript = await stopRecognition();
 
@@ -1761,7 +1804,12 @@ function abortTransmission() {
   setRadioStatus("radio.netOpen");
 }
 
-async function sendTurn({ text = "", audioBase64 = null, silent = false } = {}) {
+async function sendTurn({
+  text = "",
+  audioBase64 = null,
+  silent = false,
+  typed = false,
+} = {}) {
   if (state.busy || state.restartRequired || !state.sessionId) return;
 
   const transcript = String(text || "").trim();
@@ -1781,6 +1829,7 @@ async function sendTurn({ text = "", audioBase64 = null, silent = false } = {}) 
   try {
     const payload = {
       transcript,
+      source: audioBase64 ? "speech" : typed ? "typed" : "speech",
       dashboardOpen: state.dashboardOpen,
       voicePreset: state.voicePreset,
     };
@@ -1796,7 +1845,7 @@ async function sendTurn({ text = "", audioBase64 = null, silent = false } = {}) 
     if (!res.ok) throw new Error(data.error || t("radio.linkFailure"));
     if (state.sessionId !== turnSession) return;
 
-    const said = transcript || data.transcript || data.playerText || "";
+    const said = data.playerText || transcript || data.transcript || "";
     if (silent) {
       addLog({ type: "sys", text: t("radio.noReplySent") });
     } else {
@@ -2415,7 +2464,11 @@ function bindPTT() {
   btn.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     if (state.restartRequired) return;
-    btn.setPointerCapture?.(e.pointerId);
+    try {
+      btn.setPointerCapture?.(e.pointerId);
+    } catch {
+      /* some browsers refuse capture; the press still counts */
+    }
     pressStart();
   });
 
@@ -2553,7 +2606,7 @@ async function boot() {
     const value = $("typeInput").value.trim();
     if (!value || state.busy || state.transmitting || state.restartRequired) return;
     $("typeInput").value = "";
-    sendTurn({ text: value });
+    sendTurn({ text: value, typed: true });
   };
 
   $("idBtn").onclick = openCallsignEditor;
@@ -2569,6 +2622,7 @@ async function boot() {
   try {
     const health = await fetch("/api/health").then((r) => r.json());
     setLink(true);
+    state.serverStt = Boolean(health.stt);
     if (!health.stt && !recognitionCtor()) {
       addLog({ type: "sys", text: t("radio.noVoice") });
     }
