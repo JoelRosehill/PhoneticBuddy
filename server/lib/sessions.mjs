@@ -1,9 +1,5 @@
 import crypto from "node:crypto";
-import {
-  STRICT_FORMAT,
-  expectsReadback,
-  tokenizeTransmission,
-} from "./comm-format.mjs";
+import { STRICT_FORMAT, expectsReadback, tokenizeTransmission } from "./comm-format.mjs";
 
 const PWORD_RE =
   /\b(ROGER|WILCO|OVER|OUT|SAY AGAIN|I SAY AGAIN|READ BACK|CORRECTION|WRONG|STANDBY|WAIT OUT|DISREGARD|FIGURES|I SPELL|BREAK|MESSAGE|SILENCE|NEGATIVE|AFFIRM|RADIO CHECK|MORE TO FOLLOW)\b/g;
@@ -13,8 +9,24 @@ const ALPHA_RE =
 
 /** Words that carry no procedural meaning when comparing a tutorial reply. */
 const TUTORIAL_STOP = new Set([
-  "THIS", "IS", "THE", "A", "AN", "AND", "OF", "TO", "AT", "ON", "I",
-  "MY", "YOUR", "YOU", "PLEASE", "THANKS", "OKAY", "OK",
+  "THIS",
+  "IS",
+  "THE",
+  "A",
+  "AN",
+  "AND",
+  "OF",
+  "TO",
+  "AT",
+  "ON",
+  "I",
+  "MY",
+  "YOUR",
+  "YOU",
+  "PLEASE",
+  "THANKS",
+  "OKAY",
+  "OK",
 ]);
 
 /** Steps such as "No reply. OUT closes the net." need no transmission. */
@@ -95,8 +107,7 @@ export class Session {
     this.environment = run.environment || mission.environment;
     this.tutorial = run.tutorial ||
       mission.modes?.tutorial || { enabled: false, steps: [] };
-    this.voicePreset =
-      options.voicePreset || mission.voicePresets?.[0] || "calm-male";
+    this.voicePreset = options.voicePreset || mission.voicePresets?.[0] || "calm-male";
     this.voice = options.voice || run.voice || this.scenario?.stations?.ai?.voice;
     this.dashboardOpen = false;
     this.history = [];
@@ -187,8 +198,7 @@ export class Session {
 
     if (this.mode === "master" && reply.say) {
       this.master.lastOperatorMessage = reply.say;
-      this.master.expectReadback =
-        reply.expect === "reply" && expectsReadback(reply.say);
+      this.master.expectReadback = reply.expect === "reply" && expectsReadback(reply.say);
     }
 
     this.turns += 1;
@@ -274,7 +284,8 @@ export class Session {
       matched: comparison.matched,
       finished: this.tutorialFinished,
       feedback: {
-        explanation: `${step.explanation}${overAndOutNote}${missingNote}${silentNote}`.trim(),
+        explanation:
+          `${step.explanation}${overAndOutNote}${missingNote}${silentNote}`.trim(),
         expectedReply: step.expectedReply,
         hint: step.hint,
         matched: comparison.matched,
@@ -290,7 +301,7 @@ export class Session {
       .filter((entry) => !entry.matched)
       .map(
         (entry) =>
-          `Step ${entry.index + 1}: expected "${entry.expectedReply}", you transmitted "${entry.actual}".`
+          `Step ${entry.index + 1}: expected "${entry.expectedReply}", you transmitted "${entry.actual}".`,
       );
   }
 
@@ -393,7 +404,7 @@ export class Session {
         ? `PLAYER: ${h.text}`
         : h.role === "system"
           ? `SYSTEM: ${h.text}`
-          : `OPERATOR: ${h.say}`
+          : `OPERATOR: ${h.say}`,
     );
   }
 

@@ -10,9 +10,9 @@
 
 const GEO_URL = "/geo/baltics.json";
 
-const PACK_OPEN = 1.8;   // pack point expands into its theme
-const MISSIONS = 25;     // individual mission points appear
-const FOCUS = 90;        // where tapping the pack lands
+const PACK_OPEN = 1.8; // pack point expands into its theme
+const MISSIONS = 25; // individual mission points appear
+const FOCUS = 90; // where tapping the pack lands
 
 const DOT_COLOURS = [
   { dot: "#5fe08c", glow: "rgba(95, 224, 140, .5)" },
@@ -143,7 +143,7 @@ export class MissionMap {
         if (this.pinStart) {
           this.pinMoved = Math.max(
             this.pinMoved,
-            Math.hypot(e.clientX - this.pinStart.x, e.clientY - this.pinStart.y)
+            Math.hypot(e.clientX - this.pinStart.x, e.clientY - this.pinStart.y),
           );
         }
         return;
@@ -194,10 +194,10 @@ export class MissionMap {
         this.zoomAt(
           { x: e.clientX - rect.left, y: e.clientY - rect.top },
           Math.pow(1.0016, -e.deltaY),
-          false
+          false,
         );
       },
-      { passive: false }
+      { passive: false },
     );
 
     this.stage.addEventListener("click", (e) => {
@@ -222,7 +222,7 @@ export class MissionMap {
         this.zoomAt(
           { x: rect.width / 2, y: rect.height / 2 },
           btn.dataset.zoom === "in" ? 2 : 0.5,
-          true
+          true,
         );
       });
     }
@@ -294,10 +294,20 @@ export class MissionMap {
     const bh = bottom - top;
 
     if (bw <= w) this.cam.tx = (w - bw) / 2 - left;
-    else this.cam.tx = clamp(this.cam.tx, Math.min(-left, w - right), Math.max(-left, w - right));
+    else
+      this.cam.tx = clamp(
+        this.cam.tx,
+        Math.min(-left, w - right),
+        Math.max(-left, w - right),
+      );
 
     if (bh <= h) this.cam.ty = (h - bh) / 2 - top;
-    else this.cam.ty = clamp(this.cam.ty, Math.min(-top, h - bottom), Math.max(-top, h - bottom));
+    else
+      this.cam.ty = clamp(
+        this.cam.ty,
+        Math.min(-top, h - bottom),
+        Math.max(-top, h - bottom),
+      );
   }
 
   zoomAt(point, factor, animate) {
@@ -361,9 +371,13 @@ export class MissionMap {
         country.rings
           .map(
             (ring) =>
-              "M" + ring.map(([lng, lat]) => `${px(lng).toFixed(6)} ${py(lat).toFixed(6)}`).join("L") + "Z"
+              "M" +
+              ring
+                .map(([lng, lat]) => `${px(lng).toFixed(6)} ${py(lat).toFixed(6)}`)
+                .join("L") +
+              "Z",
           )
-          .join("")
+          .join(""),
       );
       path.setAttribute("class", `land ${country.id === "LVA" ? "home" : "neighbour"}`);
       path.setAttribute("fill-rule", "evenodd");
@@ -380,9 +394,13 @@ export class MissionMap {
         lake.rings
           .map(
             (ring) =>
-              "M" + ring.map(([lng, lat]) => `${px(lng).toFixed(6)} ${py(lat).toFixed(6)}`).join("L") + "Z"
+              "M" +
+              ring
+                .map(([lng, lat]) => `${px(lng).toFixed(6)} ${py(lat).toFixed(6)}`)
+                .join("L") +
+              "Z",
           )
-          .join("")
+          .join(""),
       );
       path.setAttribute("class", "lake");
       path.setAttribute("fill-rule", "evenodd");
@@ -397,9 +415,12 @@ export class MissionMap {
         river.lines
           .map(
             (line) =>
-              "M" + line.map(([lng, lat]) => `${px(lng).toFixed(6)} ${py(lat).toFixed(6)}`).join("L")
+              "M" +
+              line
+                .map(([lng, lat]) => `${px(lng).toFixed(6)} ${py(lat).toFixed(6)}`)
+                .join("L"),
           )
-          .join("")
+          .join(""),
       );
       path.setAttribute("class", "river");
       path.setAttribute("vector-effect", "non-scaling-stroke");
@@ -484,7 +505,12 @@ export class MissionMap {
     this.size = { w: rect.width, h: rect.height };
     this.svg.setAttribute("viewBox", `0 0 ${rect.width} ${rect.height}`);
 
-    const box = this.geo?.box || { minLng: 19.2, maxLng: 29.4, minLat: 54.4, maxLat: 59.4 };
+    const box = this.geo?.box || {
+      minLng: 19.2,
+      maxLng: 29.4,
+      minLat: 54.4,
+      maxLat: 59.4,
+    };
     const bx0 = px(box.minLng);
     const bx1 = px(box.maxLng);
     const by0 = py(box.maxLat);
@@ -493,7 +519,7 @@ export class MissionMap {
 
     this.fit = Math.min(
       (rect.width - pad * 2) / (bx1 - bx0),
-      (rect.height - pad * 2) / (by1 - by0)
+      (rect.height - pad * 2) / (by1 - by0),
     );
 
     const home = {
@@ -512,7 +538,7 @@ export class MissionMap {
     this.clampPan();
     this.group.setAttribute(
       "transform",
-      `translate(${this.cam.tx} ${this.cam.ty}) scale(${this.cam.s})`
+      `translate(${this.cam.tx} ${this.cam.ty}) scale(${this.cam.s})`,
     );
 
     this.updatePins();
@@ -546,7 +572,7 @@ export class MissionMap {
           <span class="ring"></span>
           <span class="dot"></span>
           <span class="plabel"><b>${escapeHtml(cat.label)}</b><i>${String(
-            cat.missions.length
+            cat.missions.length,
           ).padStart(2, "0")}</i></span>
         </span>`;
       this.pinLayer.appendChild(el);
@@ -586,7 +612,7 @@ export class MissionMap {
         label.style.setProperty("--i", String(i));
         label.innerHTML = `<span class="mlabel"><b>${String(mission.order).padStart(
           2,
-          "0"
+          "0",
         )}</b>${escapeHtml(mission.title)}</span>`;
         label.addEventListener("click", (e) => {
           e.stopPropagation();
@@ -640,8 +666,7 @@ export class MissionMap {
     for (const city of this.cityEls) {
       const p = this.screenOf(city.lat, city.lng);
       city.el.style.transform = `translate3d(${p.x}px, ${p.y}px, 0)`;
-      const on =
-        p.x > -2 && p.x < this.size.w + 2 && p.y > -2 && p.y < this.size.h + 2;
+      const on = p.x > -2 && p.x < this.size.w + 2 && p.y > -2 && p.y < this.size.h + 2;
       city.el.classList.toggle("in", rel >= 2.2 && on);
     }
 
@@ -676,10 +701,7 @@ export class MissionMap {
       // also dropped when its point sits under the fixed corner chrome.
       const clearOfChrome =
         p.x > 12 && p.x < this.size.w - 12 && p.y > 132 && p.y < this.size.h - 12;
-      pack.el.classList.toggle(
-        "chip",
-        clearOfChrome && (isLead || !multi || rel >= 2.6)
-      );
+      pack.el.classList.toggle("chip", clearOfChrome && (isLead || !multi || rel >= 2.6));
 
       // Labels depend on how far apart the points actually are on screen, not
       // on a zoom ratio: that way they still appear in landscape, where the
@@ -694,7 +716,8 @@ export class MissionMap {
 
         let nearest = Infinity;
         spots.forEach((other, j) => {
-          if (j !== i) nearest = Math.min(nearest, Math.hypot(other.x - s.x, other.y - s.y));
+          if (j !== i)
+            nearest = Math.min(nearest, Math.hypot(other.x - s.x, other.y - s.y));
         });
         const roomy = spots.length === 1 || nearest >= 74;
 
@@ -761,7 +784,7 @@ export class MissionMap {
     const s = clamp(
       Math.min((this.size.w - padX * 2) / spanX, (this.size.h - padY * 2) / spanY),
       this.fit * MISSIONS * 1.2,
-      this.fit * 160
+      this.fit * 160,
     );
 
     const cx = (x0 + x1) / 2;
@@ -785,11 +808,15 @@ export class MissionMap {
 }
 
 function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, (c) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;",
-  })[c]);
+  return String(value).replace(
+    /[&<>"']/g,
+    (c) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[c],
+  );
 }

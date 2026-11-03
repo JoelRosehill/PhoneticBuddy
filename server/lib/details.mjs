@@ -1,14 +1,45 @@
 import { callDeepSeek } from "./deepseek.mjs";
 
 export const DIGIT_WORDS = [
-  "ZERO", "WUN", "TOO", "TREE", "FOWER", "FIFE", "SIX", "SEVEN", "AIT", "NINER",
+  "ZERO",
+  "WUN",
+  "TOO",
+  "TREE",
+  "FOWER",
+  "FIFE",
+  "SIX",
+  "SEVEN",
+  "AIT",
+  "NINER",
 ];
 
 export const NATO_WORDS = [
-  "ALPHA", "BRAVO", "CHARLIE", "DELTA", "ECHO", "FOXTROT", "GOLF", "HOTEL",
-  "INDIA", "JULIETT", "KILO", "LIMA", "MIKE", "NOVEMBER", "OSCAR", "PAPA",
-  "QUEBEC", "ROMEO", "SIERRA", "TANGO", "UNIFORM", "VICTOR", "WHISKEY",
-  "XRAY", "YANKEE", "ZULU",
+  "ALPHA",
+  "BRAVO",
+  "CHARLIE",
+  "DELTA",
+  "ECHO",
+  "FOXTROT",
+  "GOLF",
+  "HOTEL",
+  "INDIA",
+  "JULIETT",
+  "KILO",
+  "LIMA",
+  "MIKE",
+  "NOVEMBER",
+  "OSCAR",
+  "PAPA",
+  "QUEBEC",
+  "ROMEO",
+  "SIERRA",
+  "TANGO",
+  "UNIFORM",
+  "VICTOR",
+  "WHISKEY",
+  "XRAY",
+  "YANKEE",
+  "ZULU",
 ];
 
 const WEATHER = [
@@ -23,7 +54,12 @@ const WEATHER = [
 ];
 
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-const digits = (n) => String(n).padStart(2, "0").split("").map((d) => DIGIT_WORDS[Number(d)]).join(" ");
+const digits = (n) =>
+  String(n)
+    .padStart(2, "0")
+    .split("")
+    .map((d) => DIGIT_WORDS[Number(d)])
+    .join(" ");
 
 function grid() {
   return Array.from({ length: 6 }, () => pick(DIGIT_WORDS)).join(" ");
@@ -49,14 +85,22 @@ function auth() {
 
 function localValue(type) {
   switch (type) {
-    case "grid": return grid();
-    case "time": return time();
-    case "frequency": return frequency();
-    case "callsign": return callsign();
-    case "auth": return auth();
-    case "digit": return pick(["TOO", "TREE", "FOWER", "FIFE", "SIX", "SEVEN", "AIT", "NINER"]);
-    case "weather": return pick(WEATHER);
-    default: return pick(WEATHER);
+    case "grid":
+      return grid();
+    case "time":
+      return time();
+    case "frequency":
+      return frequency();
+    case "callsign":
+      return callsign();
+    case "auth":
+      return auth();
+    case "digit":
+      return pick(["TOO", "TREE", "FOWER", "FIFE", "SIX", "SEVEN", "AIT", "NINER"]);
+    case "weather":
+      return pick(WEATHER);
+    default:
+      return pick(WEATHER);
   }
 }
 
@@ -66,13 +110,20 @@ function localValue(type) {
  */
 function example(type) {
   switch (type) {
-    case "auth": return `"${localValue("auth")}"`;
-    case "grid": return `"${grid()}"`;
-    case "time": return `"${time()}"`;
-    case "frequency": return `"${frequency()}"`;
-    case "callsign": return `"${callsign()}"`;
-    case "digit": return `"${localValue("digit")}"`;
-    default: return '"light rain, gusting wind"';
+    case "auth":
+      return `"${localValue("auth")}"`;
+    case "grid":
+      return `"${grid()}"`;
+    case "time":
+      return `"${time()}"`;
+    case "frequency":
+      return `"${frequency()}"`;
+    case "callsign":
+      return `"${callsign()}"`;
+    case "digit":
+      return `"${localValue("digit")}"`;
+    default:
+      return '"light rain, gusting wind"';
   }
 }
 
@@ -111,9 +162,9 @@ export function isValidDetail(type, raw) {
             : null;
       return Boolean(
         tail &&
-          DIGIT_WORDS.includes(tail[0]) &&
-          DIGIT_WORDS.includes(tail[1]) &&
-          DIGIT_WORDS.includes(tail[3])
+        DIGIT_WORDS.includes(tail[0]) &&
+        DIGIT_WORDS.includes(tail[1]) &&
+        DIGIT_WORDS.includes(tail[3]),
       );
     }
     case "callsign":

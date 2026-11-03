@@ -24,7 +24,7 @@ const edge = spawn(
     "--disable-gpu",
     "--hide-scrollbars",
   ],
-  { stdio: "ignore" }
+  { stdio: "ignore" },
 );
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -32,7 +32,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function target() {
   for (let i = 0; i < 60; i++) {
     try {
-      const list = await fetch(`http://127.0.0.1:${PORT}/json/list`).then((r) => r.json());
+      const list = await fetch(`http://127.0.0.1:${PORT}/json/list`).then((r) =>
+        r.json(),
+      );
       const page = list.find((t) => t.type === "page");
       if (page) return page;
     } catch {
@@ -67,8 +69,13 @@ const send = (method, params = {}) =>
   });
 
 const evaluate = async (expression) => {
-  const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
-  if (r.result?.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0, 300));
+  const r = await send("Runtime.evaluate", {
+    expression,
+    awaitPromise: true,
+    returnByValue: true,
+  });
+  if (r.result?.exceptionDetails)
+    throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0, 300));
   return r.result?.result?.value;
 };
 
@@ -119,7 +126,9 @@ results.afterPackTap = Math.round(await evaluate("window.PB.getMap().rel"));
 // 2. Tap mission 01.
 await tap(".pin.mnode .dot");
 await sleep(500);
-results.briefing = await evaluate("document.querySelector('.briefhead h1')?.textContent || null");
+results.briefing = await evaluate(
+  "document.querySelector('.briefhead h1')?.textContent || null",
+);
 
 // 3. Back, then drag starting on the pack: must not open the briefing.
 await evaluate("document.getElementById('briefBack').click()");
@@ -136,7 +145,7 @@ for (let i = 1; i <= 6; i++) {
 await touch("touchEnd", pack.x + 120, pack.y + 72);
 await sleep(400);
 results.afterPinDrag = await evaluate(
-  "document.getElementById('viewBriefing').classList.contains('hidden') ? 'stayed' : 'opened'"
+  "document.getElementById('viewBriefing').classList.contains('hidden') ? 'stayed' : 'opened'",
 );
 
 // 4. Drag the background at pack zoom: cluster must stay on screen.

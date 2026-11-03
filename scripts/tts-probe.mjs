@@ -2,10 +2,7 @@ import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
 import fs from "node:fs";
 
 const tts = new MsEdgeTTS();
-await tts.setMetadata(
-  "en-US-GuyNeural",
-  OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3
-);
+await tts.setMetadata("en-US-GuyNeural", OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
 
 const started = Date.now();
 const chunks = [];

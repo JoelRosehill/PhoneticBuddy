@@ -60,7 +60,8 @@ function parseOperatorJson(content) {
       degraded: true,
     };
   }
-  const truthy = (v) => v === true || v === 1 || /^(true|yes|complete)$/i.test(String(v ?? ""));
+  const truthy = (v) =>
+    v === true || v === 1 || /^(true|yes|complete)$/i.test(String(v ?? ""));
   return {
     say: cleanSay(obj.say),
     expect: obj.expect === "reply" ? "reply" : "none",
@@ -160,9 +161,5 @@ function ensureSections(text) {
       "PRACTISE NEXT: run this mission again and finish every required step before OUT.",
   };
 
-  return (
-    text +
-    "\n" +
-    missing.map((s) => fallback[s]).join("\n")
-  );
+  return text + "\n" + missing.map((s) => fallback[s]).join("\n");
 }

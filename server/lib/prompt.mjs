@@ -2,20 +2,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const ROOT = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "../.."
-);
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 let cachedPrompt = null;
 
 /** The operator role spec lives in prompts/radio-operator.md inside a fenced block. */
 export function systemPrompt() {
   if (cachedPrompt) return cachedPrompt;
-  const md = fs.readFileSync(
-    path.join(ROOT, "prompts/radio-operator.md"),
-    "utf8"
-  );
+  const md = fs.readFileSync(path.join(ROOT, "prompts/radio-operator.md"), "utf8");
   const m = md.match(/```\n([\s\S]*?)\n```/);
   if (!m) throw new Error("system prompt block not found in radio-operator.md");
   cachedPrompt = m[1].trim();
@@ -74,7 +68,7 @@ function environmentLines(environment) {
     lines.push(
       "The net is degraded. Let the conditions intrude on the traffic: ask for",
       "a repeat when a figure is lost, acknowledge a weak signal, and never",
-      "invent a figure the interference swallowed."
+      "invent a figure the interference swallowed.",
     );
   }
   return ["ENVIRONMENT:", ...lines.map((line) => `- ${line}`)];
@@ -90,9 +84,7 @@ export function scenarioBlock(sc) {
     ? sc.ground_truth
     : Object.entries(sc.ground_truth || {}).map(
         ([k, v]) =>
-          `${k.replaceAll("_", " ")}: ${
-            typeof v === "string" ? v : JSON.stringify(v)
-          }`
+          `${k.replaceAll("_", " ")}: ${typeof v === "string" ? v : JSON.stringify(v)}`,
       );
 
   const plan = Array.isArray(sc.plan) ? sc.plan : [];
@@ -121,7 +113,7 @@ export function scenarioBlock(sc) {
     lines.push(
       "BRIEFING GIVEN TO THE PLAYER (do not read it back to them):",
       sc.briefing.overview,
-      ""
+      "",
     );
   }
 
@@ -129,7 +121,7 @@ export function scenarioBlock(sc) {
     lines.push("MISSION PLAN — drive the player through these in order:");
     plan.forEach((step, i) => {
       lines.push(
-        `${i + 1}. [${step.checkpoint ? "CHECKPOINT" : "optional"}] ${step.instruction}`
+        `${i + 1}. [${step.checkpoint ? "CHECKPOINT" : "optional"}] ${step.instruction}`,
       );
     });
     lines.push("");
@@ -142,9 +134,9 @@ export function scenarioBlock(sc) {
         (example) =>
           `- Prompt: ${example.prompt}  Reply: ${example.reply}${
             example.explain ? `  (${example.explain})` : ""
-          }`
+          }`,
       ),
-      ""
+      "",
     );
   }
 
@@ -169,7 +161,7 @@ export function scenarioBlock(sc) {
     "",
     "SET complete=true ONLY WHEN ALL OF THESE HAVE HAPPENED:",
     ...(sc.completion || ["every objective above has been demonstrated"]).map(
-      (o) => `- ${o}`
+      (o) => `- ${o}`,
     ),
     "",
     "ERRORS TO WATCH FOR (do not list these to the player):",

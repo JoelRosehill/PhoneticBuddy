@@ -15,7 +15,13 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SRC =
   "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_0_countries.geojson";
 
-const WANT = { LVA: "Latvia", EST: "Estonia", LTU: "Lithuania", RUS: "Russia", BLR: "Belarus" };
+const WANT = {
+  LVA: "Latvia",
+  EST: "Estonia",
+  LTU: "Lithuania",
+  RUS: "Russia",
+  BLR: "Belarus",
+};
 
 // The camera fits VIEW. Geometry is clipped well outside it, so no artificial
 // straight edge ever shows up inside the frame.
@@ -23,7 +29,12 @@ const VIEW = { minLng: 20.3, maxLng: 28.7, minLat: 55.4, maxLat: 58.4 };
 const CLIP = { minLng: 17.0, maxLng: 32.0, minLat: 53.0, maxLat: 61.0 };
 const TOLERANCE = { LVA: 0.004, EST: 0.006, LTU: 0.006, RUS: 0.02, BLR: 0.012 };
 // Inland detail only needs to cover the visible area, not the whole clip box.
-const FEATURES = { minLng: VIEW.minLng - 0.6, maxLng: VIEW.maxLng + 0.6, minLat: VIEW.minLat - 0.6, maxLat: VIEW.maxLat + 0.6 };
+const FEATURES = {
+  minLng: VIEW.minLng - 0.6,
+  maxLng: VIEW.maxLng + 0.6,
+  minLat: VIEW.minLat - 0.6,
+  maxLat: VIEW.maxLat + 0.6,
+};
 
 const inFeature = ([lng, lat]) =>
   lng >= FEATURES.minLng &&
@@ -160,16 +171,19 @@ for (const f of geo.features) {
     for (const ring of poly) {
       const clipped = clipRing(ring.map((c) => [c[0], c[1]]));
       if (!clipped || clipped.length < 4) continue;
-      const simplified = simplify(clipped, TOLERANCE[iso] ?? 0.01).map(
-        ([lng, lat]) => [Number(lng.toFixed(4)), Number(lat.toFixed(4))]
-      );
+      const simplified = simplify(clipped, TOLERANCE[iso] ?? 0.01).map(([lng, lat]) => [
+        Number(lng.toFixed(4)),
+        Number(lat.toFixed(4)),
+      ]);
       if (simplified.length >= 4) rings.push(simplified);
     }
   }
 
   if (rings.length) {
     countries.push({ id: iso, name: WANT[iso], rings });
-    console.log(`${WANT[iso]}: ${rings.length} rings, ${rings.reduce((n, r) => n + r.length, 0)} pts`);
+    console.log(
+      `${WANT[iso]}: ${rings.length} rings, ${rings.reduce((n, r) => n + r.length, 0)} pts`,
+    );
   }
 }
 
@@ -181,11 +195,15 @@ try {
   for (const f of lakesGeo.features) {
     const props = f.properties || {};
     if (Number(props.scalerank) > 10) continue;
-    const polys = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
+    const polys =
+      f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
     const rings = [];
     for (const poly of polys) {
       for (const ring of poly) {
-        const clipped = clipRing(ring.map((c) => [c[0], c[1]]), FEATURES);
+        const clipped = clipRing(
+          ring.map((c) => [c[0], c[1]]),
+          FEATURES,
+        );
         if (!clipped || clipped.length < 3) continue;
         // Drop slivers: at country zoom a sub-kilometre lake reads as a glitch.
         const xs = clipped.map((p) => p[0]);

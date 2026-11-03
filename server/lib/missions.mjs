@@ -104,16 +104,13 @@ function declaredVariables(raw, call = {}) {
 export function interpolate(value, details) {
   if (typeof value === "string") {
     return value.replace(/\{\{(\w+)\}\}/g, (_, key) =>
-      details?.[key] !== undefined ? String(details[key]) : ""
+      details?.[key] !== undefined ? String(details[key]) : "",
     );
   }
   if (Array.isArray(value)) return value.map((v) => interpolate(v, details));
   if (isObject(value)) {
     return Object.fromEntries(
-      Object.entries(value).map(([k, v]) => [
-        k,
-        interpolate(v, details),
-      ])
+      Object.entries(value).map(([k, v]) => [k, interpolate(v, details)]),
     );
   }
   return value;
@@ -269,7 +266,8 @@ export function validateMission(raw) {
         errors.push(`missionPlan[${i}] must be an object`);
         return;
       }
-      if (typeof step.id !== "string") errors.push(`missionPlan[${i}].id must be a string`);
+      if (typeof step.id !== "string")
+        errors.push(`missionPlan[${i}].id must be a string`);
       if (typeof step.instruction !== "string") {
         errors.push(`missionPlan[${i}].instruction must be a string`);
       }
@@ -382,10 +380,10 @@ function normaliseNew(raw) {
     variables: isObject(raw.variables) ? raw.variables : {},
     missionPlan: normalisePlan(raw.missionPlan),
     environment: normaliseEnvironment(raw.environment),
-    voicePresets:
-      asArray(raw.voicePresets).filter((v) => VOICE_PRESETS.includes(v)).length
-        ? asArray(raw.voicePresets).filter((v) => VOICE_PRESETS.includes(v))
-        : [...VOICE_PRESETS],
+    voicePresets: asArray(raw.voicePresets).filter((v) => VOICE_PRESETS.includes(v))
+      .length
+      ? asArray(raw.voicePresets).filter((v) => VOICE_PRESETS.includes(v))
+      : [...VOICE_PRESETS],
     _legacy: isObject(raw.base) && isObject(raw.variants) ? raw : null,
   };
 }
@@ -449,7 +447,7 @@ function normaliseLegacy(raw) {
         hazards: [],
         radio: { strength: 5, stutter: false, static: false },
       },
-      drill.details?.weather
+      drill.details?.weather,
     ),
     voicePresets: [...VOICE_PRESETS],
     _legacy: raw,
@@ -481,7 +479,9 @@ export function loadMissions() {
       }
       const validation = validateMission(raw);
       if (!validation.ok) {
-        warn(`${file}: ${validation.errors.length} schema warning(s): ${validation.errors.join("; ")}`);
+        warn(
+          `${file}: ${validation.errors.length} schema warning(s): ${validation.errors.join("; ")}`,
+        );
       }
       missions.push(normaliseMission(raw));
     } catch (err) {
@@ -509,8 +509,7 @@ function resolveStations(mission, details, callsign) {
     return "";
   };
 
-  const rawNet =
-    legacy?.net ||
+  const rawNet = legacy?.net ||
     (isObject(mission.net) ? mission.net : null) ||
     (isObject(std.net) ? std.net : null) || {
       name: "TRAINING NET",
@@ -527,7 +526,7 @@ function resolveStations(mission, details, callsign) {
     details.operator_callsign,
     details.operatorCallsign,
     details.hq_callsign,
-    DEFAULT_OPERATOR
+    DEFAULT_OPERATOR,
   );
 
   return {
@@ -536,7 +535,7 @@ function resolveStations(mission, details, callsign) {
       legacy?.terrain,
       mission.terrain,
       std.terrain,
-      mission.briefing?.terrain
+      mission.briefing?.terrain,
     ),
     ai: {
       callsign: aiCallsign || DEFAULT_OPERATOR,
@@ -544,20 +543,20 @@ function resolveStations(mission, details, callsign) {
         legacy?.stations?.ai?.role,
         mission.stations?.ai?.role,
         std.role,
-        "duty radio operator"
+        "duty radio operator",
       ),
       personality: pick(
         legacy?.stations?.ai?.personality,
         mission.stations?.ai?.personality,
         std.personality,
-        "clipped, procedural and precise. Has other stations to service."
+        "clipped, procedural and precise. Has other stations to service.",
       ),
       voice: pick(
         legacy?.stations?.ai?.voice,
         mission.stations?.ai?.voice,
         std.voice,
         mission.voice,
-        DEFAULT_OPERATOR_VOICE
+        DEFAULT_OPERATOR_VOICE,
       ),
     },
     player: {
@@ -566,7 +565,7 @@ function resolveStations(mission, details, callsign) {
         legacy?.stations?.player?.role,
         mission.stations?.player?.role,
         std.playerRole,
-        "patrol commander"
+        "patrol commander",
       ),
     },
   };
@@ -588,7 +587,11 @@ function publicTutorial(tutorial, details) {
  * steps and variables; the UI needs the steps to run the walkthrough, and the
  * briefing already gives the player their own figures, so both are included.
  */
-export function publicMission(mission, callsign = safeCallsign(), detailsOverride = null) {
+export function publicMission(
+  mission,
+  callsign = safeCallsign(),
+  detailsOverride = null,
+) {
   const call = callsignDetails(callsign);
   const fixed = mission._legacy?.base?.fixed_details || {};
   const drill = mission._legacy?.variants?.drill?.details || {};
@@ -648,7 +651,11 @@ export function publicMission(mission, callsign = safeCallsign(), detailsOverrid
           tagline: v.tagline,
         }))
       : [
-          { id: "standard", label: "STANDARD", tagline: "Randomised details, full radio procedure." },
+          {
+            id: "standard",
+            label: "STANDARD",
+            tagline: "Randomised details, full radio procedure.",
+          },
           {
             id: "tutorial",
             label: "TUTORIAL",
@@ -672,12 +679,14 @@ export function publicMissions(callsign = safeCallsign()) {
     missions,
     // Pack metadata (name, blurb, map point) travels with the list so the map
     // can draw more than one pack without guessing.
-    categories: CATEGORIES.filter((c) => used.has(c.id)).map(({ id, label, blurb, map }) => ({
-      id,
-      label,
-      blurb,
-      map,
-    })),
+    categories: CATEGORIES.filter((c) => used.has(c.id)).map(
+      ({ id, label, blurb, map }) => ({
+        id,
+        label,
+        blurb,
+        map,
+      }),
+    ),
   };
 }
 
@@ -744,13 +753,12 @@ export async function buildRun(
   mission,
   modeOrVariant = "standard",
   callsign = safeCallsign(),
-  options = {}
+  options = {},
 ) {
   const requestedVariant =
     (options.variant && ["drill", "live"].includes(options.variant)
       ? options.variant
-      : null) ||
-    (["drill", "live"].includes(modeOrVariant) ? modeOrVariant : null);
+      : null) || (["drill", "live"].includes(modeOrVariant) ? modeOrVariant : null);
 
   const mode = MODES.includes(modeOrVariant) ? modeOrVariant : "standard";
   const legacyVariant = legacyVariantFor(mission, mode, requestedVariant);
@@ -779,7 +787,7 @@ export async function buildRun(
 
   const details = interpolate(
     { ...variables, ...generated, ...call },
-    { ...variables, ...generated, ...call }
+    { ...variables, ...generated, ...call },
   );
   const stations = resolveStations(mission, details, call.player_callsign);
   const environment = mission.environment || normaliseEnvironment();
@@ -816,13 +824,13 @@ export async function buildRun(
                 "board_callsign",
                 "operator_callsign",
                 "operatorCallsign",
-              ].includes(key)
+              ].includes(key),
           )
           .map(
             ([key, value]) =>
               `${key.replaceAll("_", " ")}: ${
                 typeof value === "string" ? value : JSON.stringify(value)
-              }`
+              }`,
           ),
         ...plan.map((step) => `mission plan ${step.id}: ${step.instruction}`),
       ];

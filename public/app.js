@@ -3,26 +3,80 @@ import { MissionMap } from "./map.js";
 const $ = (id) => document.getElementById(id);
 
 const NATO = [
-  "ALPHA", "BRAVO", "CHARLIE", "DELTA", "ECHO", "FOXTROT", "GOLF", "HOTEL",
-  "INDIA", "JULIETT", "KILO", "LIMA", "MIKE", "NOVEMBER", "OSCAR", "PAPA",
-  "QUEBEC", "ROMEO", "SIERRA", "TANGO", "UNIFORM", "VICTOR", "WHISKEY",
-  "XRAY", "YANKEE", "ZULU",
+  "ALPHA",
+  "BRAVO",
+  "CHARLIE",
+  "DELTA",
+  "ECHO",
+  "FOXTROT",
+  "GOLF",
+  "HOTEL",
+  "INDIA",
+  "JULIETT",
+  "KILO",
+  "LIMA",
+  "MIKE",
+  "NOVEMBER",
+  "OSCAR",
+  "PAPA",
+  "QUEBEC",
+  "ROMEO",
+  "SIERRA",
+  "TANGO",
+  "UNIFORM",
+  "VICTOR",
+  "WHISKEY",
+  "XRAY",
+  "YANKEE",
+  "ZULU",
 ];
-const DIGITS = ["ZERO", "WUN", "TOO", "TREE", "FOWER", "FIFE", "SIX", "SEVEN", "AIT", "NINER"];
+const DIGITS = [
+  "ZERO",
+  "WUN",
+  "TOO",
+  "TREE",
+  "FOWER",
+  "FIFE",
+  "SIX",
+  "SEVEN",
+  "AIT",
+  "NINER",
+];
 
 const ALIASES = {
-  ALFA: "ALPHA", JULIET: "JULIETT", "X-RAY": "XRAY", WHISKY: "WHISKEY",
-  ONE: "WUN", TWO: "TOO", THREE: "TREE", FOUR: "FOWER", FIVE: "FIFE",
-  EIGHT: "AIT", NINE: "NINER", OH: "ZERO",
+  ALFA: "ALPHA",
+  JULIET: "JULIETT",
+  "X-RAY": "XRAY",
+  WHISKY: "WHISKEY",
+  ONE: "WUN",
+  TWO: "TOO",
+  THREE: "TREE",
+  FOUR: "FOWER",
+  FIVE: "FIFE",
+  EIGHT: "AIT",
+  NINE: "NINER",
+  OH: "ZERO",
 };
 
 const DEFAULT_CALLSIGN = "ALPHA WUN WUN";
 
 const VOICE_PRESETS = [
   { id: "calm-male", label: "Calm male", desc: "Steady, unhurried net controller." },
-  { id: "tense-female", label: "Tense female", desc: "Clipped and urgent, as under contact." },
-  { id: "field-radio", label: "Field radio", desc: "Close-miked, tired and slightly muffled." },
-  { id: "drill-instructor", label: "Drill instructor", desc: "Loud, exacting, no patience for sloppy procedure." },
+  {
+    id: "tense-female",
+    label: "Tense female",
+    desc: "Clipped and urgent, as under contact.",
+  },
+  {
+    id: "field-radio",
+    label: "Field radio",
+    desc: "Close-miked, tired and slightly muffled.",
+  },
+  {
+    id: "drill-instructor",
+    label: "Drill instructor",
+    desc: "Loud, exacting, no patience for sloppy procedure.",
+  },
 ];
 
 const MODE_META = {
@@ -106,7 +160,10 @@ let effectsLoad = null;
 let effectsModule = null;
 
 const esc = (s) =>
-  String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  String(s).replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+  );
 
 const pad = (n) => String(n).padStart(2, "0");
 
@@ -153,7 +210,9 @@ function normalizeEnvironment(env = {}) {
 
 function categoryLabel(id) {
   if (id === "starter") return "Starter missions";
-  const text = String(id || "missions").replace(/[._-]+/g, " ").trim();
+  const text = String(id || "missions")
+    .replace(/[._-]+/g, " ")
+    .trim();
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : "Missions";
 }
 
@@ -163,7 +222,8 @@ function adaptMission(raw, index) {
   const legacy = m.base && typeof m.base === "object" ? m.base : {};
   const ai = legacy.stations?.ai || {};
   const modes = m.modes && typeof m.modes === "object" ? m.modes : {};
-  const tutorial = modes.tutorial && typeof modes.tutorial === "object" ? modes.tutorial : {};
+  const tutorial =
+    modes.tutorial && typeof modes.tutorial === "object" ? modes.tutorial : {};
   const master = modes.master && typeof modes.master === "object" ? modes.master : {};
   const steps = Array.isArray(tutorial.steps) ? tutorial.steps : [];
   const expect = Array.isArray(briefing.expect)
@@ -183,13 +243,16 @@ function adaptMission(raw, index) {
   const variables =
     m.variables && typeof m.variables === "object" ? m.variables : m.packet?.intel || {};
 
-  let examples = Array.isArray(briefing.radioExamples) ? briefing.radioExamples.slice() : [];
+  let examples = Array.isArray(briefing.radioExamples)
+    ? briefing.radioExamples.slice()
+    : [];
   if (!examples.length && m.exampleOpening) {
     examples = [
       {
         prompt: m.exampleOpening,
         reply: "(the operator answers on the net)",
-        explain: "Open with the station you are calling, then THIS IS, then your own callsign.",
+        explain:
+          "Open with the station you are calling, then THIS IS, then your own callsign.",
       },
     ];
   }
@@ -213,7 +276,7 @@ function adaptMission(raw, index) {
         briefing.overview ||
           m.brief ||
           m.summary ||
-          "No briefing has been filed for this mission."
+          "No briefing has been filed for this mission.",
       ),
       expect: expect.filter(Boolean).map(String),
       radioExamples: examples.filter(Boolean).map((ex) => ({
@@ -223,19 +286,17 @@ function adaptMission(raw, index) {
       })),
     },
     modes: {
-      standard: modes.standard && typeof modes.standard === "object" ? modes.standard : {},
+      standard:
+        modes.standard && typeof modes.standard === "object" ? modes.standard : {},
       tutorial: {
         enabled:
-          tutorial.enabled === true ||
-          (tutorial.enabled !== false && steps.length > 0),
-        steps: steps
-          .filter(Boolean)
-          .map((s) => ({
-            radioMessage: String(s.radioMessage || ""),
-            expectedReply: String(s.expectedReply || ""),
-            explanation: String(s.explanation || ""),
-            hint: String(s.hint || ""),
-          })),
+          tutorial.enabled === true || (tutorial.enabled !== false && steps.length > 0),
+        steps: steps.filter(Boolean).map((s) => ({
+          radioMessage: String(s.radioMessage || ""),
+          expectedReply: String(s.expectedReply || ""),
+          explanation: String(s.explanation || ""),
+          hint: String(s.hint || ""),
+        })),
       },
       master: {
         enabled:
@@ -268,7 +329,7 @@ function adaptMission(raw, index) {
 
 function buildCategories(metaCategories, missions) {
   const meta = new Map(
-    (Array.isArray(metaCategories) ? metaCategories : []).map((c) => [c.id, c])
+    (Array.isArray(metaCategories) ? metaCategories : []).map((c) => [c.id, c]),
   );
   const groups = new Map();
 
@@ -350,7 +411,7 @@ function normalizeMissionPayload(data) {
           ...m,
           category: m.category || cat.id,
           map: m.map || cat.map || null,
-        }))
+        })),
       );
     }
   }
@@ -374,7 +435,8 @@ function setRadioStatus(text, kind = "") {
   $("status").textContent = text;
   $("status").className = "status " + kind;
   $("led").className =
-    "led" + (kind === "tx" ? " tx" : kind === "rx" ? " rx" : kind === "wait" ? " wait" : "");
+    "led" +
+    (kind === "tx" ? " tx" : kind === "rx" ? " rx" : kind === "wait" ? " wait" : "");
 }
 
 function setLatency(t) {
@@ -485,7 +547,7 @@ function modal(title, bodyHtml, actions = [{ label: "CLOSE" }]) {
   const sync = () =>
     body.classList.toggle(
       "at-end",
-      body.scrollHeight - body.scrollTop - body.clientHeight < 8
+      body.scrollHeight - body.scrollTop - body.clientHeight < 8,
     );
   body.onscroll = sync;
   requestAnimationFrame(sync);
@@ -621,7 +683,7 @@ async function ensureMic() {
       [
         { label: "TYPE INSTEAD", primary: true, onClick: () => $("typeToggle").click() },
         { label: "CLOSE" },
-      ]
+      ],
     );
     return false;
   }
@@ -631,7 +693,8 @@ function startCapture() {
   const src = ctx.createMediaStreamSource(state.stream);
   const proc = ctx.createScriptProcessor(4096, 1, 1);
   pcm = [];
-  proc.onaudioprocess = (e) => pcm.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+  proc.onaudioprocess = (e) =>
+    pcm.push(new Float32Array(e.inputBuffer.getChannelData(0)));
   const sink = ctx.createGain();
   sink.gain.value = 0;
   src.connect(proc);
@@ -710,7 +773,8 @@ function toBase64(u8) {
 
 function playAudio(url) {
   stopLocalSpeech();
-  return new Promise((resolve) => {    if (!url || !ctx) return resolve();
+  return new Promise((resolve) => {
+    if (!url || !ctx) return resolve();
 
     let done = false;
     const finish = () => {
@@ -993,10 +1057,7 @@ function openCallsignEditor() {
      <div class="cspreview" id="csPreview">${esc(state.callsign)}</div>
      <p class="cshint">Type letters, digits, or NATO words. <code>JR</code> or <code>J R</code> becomes
      <code>JULIETT ROMEO</code>. Used for every mission on this device.</p>`,
-    [
-      { label: "CANCEL" },
-      { label: "SAVE", primary: true, onClick: saveCallsign },
-    ]
+    [{ label: "CANCEL" }, { label: "SAVE", primary: true, onClick: saveCallsign }],
   );
 
   const input = $("csInput");
@@ -1015,11 +1076,9 @@ function openCallsignEditor() {
 async function saveCallsign() {
   const parsed = previewCallsign($("csInput")?.value ?? "");
   if (!parsed.ok) {
-    modal(
-      "YOUR CALLSIGN",
-      `<p class="cshint">${esc(parsed.error)}</p>`,
-      [{ label: "CLOSE", primary: true }]
-    );
+    modal("YOUR CALLSIGN", `<p class="cshint">${esc(parsed.error)}</p>`, [
+      { label: "CLOSE", primary: true },
+    ]);
     return;
   }
 
@@ -1063,7 +1122,7 @@ function interpolateText(value) {
   if (value === null || value === undefined) return "";
   const vars = missionVars();
   return String(value).replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (_, key) =>
-    vars[key] !== undefined ? String(vars[key]) : ""
+    vars[key] !== undefined ? String(vars[key]) : "",
   );
 }
 
@@ -1112,7 +1171,7 @@ function voiceOptionsHtml(selectedId) {
       const preset = VOICE_PRESETS.find((v) => v.id === id);
       const label = preset ? preset.label : humanizeKey(id);
       return `<option value="${esc(id)}"${id === selectedId ? " selected" : ""}>${esc(
-        label
+        label,
       )}</option>`;
     })
     .join("");
@@ -1234,7 +1293,7 @@ function examplesHtml() {
                   ? `<p class="rexexplain">${esc(interpolateText(ex.explain))}</p>`
                   : ""
               }
-            </div>`
+            </div>`,
           )
           .join("")}
       </div>
@@ -1253,7 +1312,7 @@ function planHtml() {
               <span class="planmark">${point.checkpoint ? "◆" : pad(i + 1)}</span>
               <span class="plantext">${esc(interpolateText(point.instruction))}</span>
               ${point.checkpoint ? '<span class="plantag">CHECKPOINT</span>' : ""}
-            </li>`
+            </li>`,
           )
           .join("")}
       </ol>
@@ -1288,9 +1347,7 @@ function variablesHtml(variables, label = "Your packet", note = "") {
     skip.add("decoy_reply");
     skip.add("authentication_pairs");
   }
-  const rest = Object.fromEntries(
-    Object.entries(vars).filter(([key]) => !skip.has(key))
-  );
+  const rest = Object.fromEntries(Object.entries(vars).filter(([key]) => !skip.has(key)));
   const rows = flattenVariables(rest);
 
   if (!rows.length && !authRows.length && !note) return "";
@@ -1305,7 +1362,7 @@ function variablesHtml(variables, label = "Your packet", note = "") {
             ([key, value]) => `<div class="prow">
               <span class="k">${esc(humanizeKey(key))}</span>
               <span class="v">${esc(interpolateText(value))}</span>
-            </div>`
+            </div>`,
           )
           .join("")}
       </div>`
@@ -1319,8 +1376,8 @@ function variablesHtml(variables, label = "Your packet", note = "") {
                 .map(
                   ([challenge, reply]) =>
                     `<div class="authrow"><span>${esc(
-                      interpolateText(challenge)
-                    )}</span><span>${esc(interpolateText(reply))}</span></div>`
+                      interpolateText(challenge),
+                    )}</span><span>${esc(interpolateText(reply))}</span></div>`,
                 )
                 .join("")}
             </div>`
@@ -1340,7 +1397,9 @@ function environmentHtml(env, label = "Conditions") {
     normalized.radio.strength < 4;
   if (!meaningful) return "";
 
-  const rows = [["Weather", normalized.weather === "rain" ? "Rain, reduced visibility" : "Clear"]];
+  const rows = [
+    ["Weather", normalized.weather === "rain" ? "Rain, reduced visibility" : "Clear"],
+  ];
   if (normalized.hazards.length) {
     rows.push(["Hazards", normalized.hazards.map((h) => h.toUpperCase()).join(" · ")]);
   }
@@ -1357,7 +1416,7 @@ function environmentHtml(env, label = "Conditions") {
             ([key, value]) => `<div class="prow">
               <span class="k">${esc(key)}</span>
               <span class="v">${esc(value)}</span>
-            </div>`
+            </div>`,
           )
           .join("")}
       </div>
@@ -1522,12 +1581,13 @@ async function startSession() {
     if (data.mission) {
       const index = Math.max(
         0,
-        state.missions.findIndex((m) => m.id === state.mission.id)
+        state.missions.findIndex((m) => m.id === state.mission.id),
       );
       state.mission = adaptMission(data.mission, index);
     }
 
-    if (data.environment) state.mission.environment = normalizeEnvironment(data.environment);
+    if (data.environment)
+      state.mission.environment = normalizeEnvironment(data.environment);
     state.environment = normalizeEnvironment(state.mission.environment);
     renderEnvChip();
     loadEffects().then(() => applyEnvironment(state.environment));
@@ -1537,7 +1597,7 @@ async function startSession() {
     modal(
       "COULD NOT OPEN THE NET",
       `<p class="pnote" style="margin-top:0">${esc(err.message)}</p>`,
-      [{ label: "BACK", primary: true }]
+      [{ label: "BACK", primary: true }],
     );
   } finally {
     state.preparing = false;
@@ -1562,15 +1622,11 @@ function netLabel() {
 function missionExpectsPlayerFirst() {
   const m = state.mission;
   if (!m) return false;
-  const text = [
-    m.briefing?.overview,
-    m.summary,
-    ...(m.briefing?.expect || []),
-  ]
+  const text = [m.briefing?.overview, m.summary, ...(m.briefing?.expect || [])]
     .join(" ")
     .toLowerCase();
   return /you transmit first|player transmits first|you are the calling station|open the net yourself|you check in first|you open the net/.test(
-    text
+    text,
   );
 }
 
@@ -1619,12 +1675,7 @@ function enterRadio(firstMessage) {
 }
 
 async function pressStart() {
-  if (
-    state.busy ||
-    state.transmitting ||
-    state.restartRequired ||
-    !state.sessionId
-  )
+  if (state.busy || state.transmitting || state.restartRequired || !state.sessionId)
     return;
   await initAudio();
   if (!(await ensureMic())) return;
@@ -1738,7 +1789,10 @@ async function sendTurn({ text = "", audioBase64 = null, silent = false } = {}) 
         state.masterFailure = null;
         state.masterMistakes = [];
       }
-      if (Array.isArray(data.debrief?.exactMistakes) && data.debrief.exactMistakes.length) {
+      if (
+        Array.isArray(data.debrief?.exactMistakes) &&
+        data.debrief.exactMistakes.length
+      ) {
         state.masterMistakes = data.debrief.exactMistakes;
       }
       if (data.restartRequired) {
@@ -1779,7 +1833,10 @@ async function sendTurn({ text = "", audioBase64 = null, silent = false } = {}) 
 /* --------------------------------------------------------------- tutorial */
 
 function normText(value) {
-  return String(value || "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+  return String(value || "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, " ")
+    .trim();
 }
 
 function findStepIndex(steps, step) {
@@ -1985,7 +2042,7 @@ function renderMasterPanel() {
             <div><span>YOU SAID</span><p class="mono">${esc(interpolateText(failure.actual) || "—")}</p></div>
             <div><span>WHY</span><p>${esc(
               interpolateText(failure.reason) ||
-                "The transmission did not match the strict format."
+                "The transmission did not match the strict format.",
             )}</p></div>
           </div>`
         : ""
@@ -2014,10 +2071,13 @@ async function restartSession() {
   if (!state.sessionId) return backToMissions();
 
   try {
-    const res = await fetch(`/api/session/${encodeURIComponent(state.sessionId)}/restart`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-    });
+    const res = await fetch(
+      `/api/session/${encodeURIComponent(state.sessionId)}/restart`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      },
+    );
     const data = await readJson(res);
     if (!res.ok) throw new Error(data.error || "Could not restart the mission");
 
@@ -2030,7 +2090,10 @@ async function restartSession() {
     }
     state.packet = data.packet || state.packet;
     if (data.mission) {
-      const index = Math.max(0, state.missions.findIndex((m) => m.id === state.mission?.id));
+      const index = Math.max(
+        0,
+        state.missions.findIndex((m) => m.id === state.mission?.id),
+      );
       state.mission = adaptMission(data.mission, index);
     }
     if (data.environment) applyEnvironment(data.environment);
@@ -2049,7 +2112,8 @@ async function restartSession() {
     renderMasterPanel();
     addLog({
       type: "sys",
-      text: state.mode === "master" ? "MISSION RESTARTED · STRICT FORMAT" : "NET REOPENED",
+      text:
+        state.mode === "master" ? "MISSION RESTARTED · STRICT FORMAT" : "NET REOPENED",
     });
     if (data.firstMessage) {
       if (state.mode === "tutorial") {
@@ -2087,7 +2151,7 @@ function buildDashboardHtml() {
     ${variablesHtml(
       state.packet?.variables || state.packet?.intel || m.variables,
       "Your packet",
-      state.packet?.intel?.note || ""
+      state.packet?.intel?.note || "",
     )}
     ${expectHtml()}
     ${examplesHtml()}
@@ -2159,7 +2223,7 @@ function showDebrief(data = state.lastDebrief) {
     modal(
       "AFTER ACTION",
       `<p class="pnote" style="margin-top:0">No debrief has been filed yet. When the operator closes the net, the after-action report appears here.</p>`,
-      [{ label: "CLOSE", primary: true }]
+      [{ label: "CLOSE", primary: true }],
     );
     return;
   }
@@ -2182,10 +2246,10 @@ function showDebrief(data = state.lastDebrief) {
         ? `<span class="lbl">Last format check</span>
            <div class="failurebox">
              <div><span>EXPECTED</span><p class="mono">${esc(
-               interpolateText(failure.expected) || "—"
+               interpolateText(failure.expected) || "—",
              )}</p></div>
              <div><span>YOU SAID</span><p class="mono">${esc(
-               interpolateText(failure.actual) || "—"
+               interpolateText(failure.actual) || "—",
              )}</p></div>
              <div><span>WHY</span><p>${esc(interpolateText(failure.reason) || "")}</p></div>
            </div>`
@@ -2194,7 +2258,7 @@ function showDebrief(data = state.lastDebrief) {
     ${
       state.mode === "master"
         ? `<p class="pnote">Master runs are judged on the exact format: ${esc(
-            state.mission?.modes?.master?.strictFormat || "CALLSIGN + PROWORD + READBACK"
+            state.mission?.modes?.master?.strictFormat || "CALLSIGN + PROWORD + READBACK",
           )}.</p>`
         : ""
     }`;

@@ -51,7 +51,14 @@ export const VOICE_PRESETS = Object.freeze({
     rate: 0.94,
     pitch: 0.92,
     volume: 1,
-    voiceHints: ["Microsoft Guy", "Google UK English Male", "Daniel", "Alex", "David", "male"],
+    voiceHints: [
+      "Microsoft Guy",
+      "Google UK English Male",
+      "Daniel",
+      "Alex",
+      "David",
+      "male",
+    ],
   }),
   "tense-female": Object.freeze({
     id: "tense-female",
@@ -60,7 +67,15 @@ export const VOICE_PRESETS = Object.freeze({
     rate: 1.07,
     pitch: 1.12,
     volume: 1,
-    voiceHints: ["Microsoft Jenny", "Microsoft Aria", "Google UK English Female", "Samantha", "Karen", "Zira", "female"],
+    voiceHints: [
+      "Microsoft Jenny",
+      "Microsoft Aria",
+      "Google UK English Female",
+      "Samantha",
+      "Karen",
+      "Zira",
+      "female",
+    ],
   }),
   "field-radio": Object.freeze({
     id: "field-radio",
@@ -69,7 +84,14 @@ export const VOICE_PRESETS = Object.freeze({
     rate: 1,
     pitch: 0.95,
     volume: 1,
-    voiceHints: ["Microsoft Brian", "Microsoft Steffan", "Microsoft Guy", "Daniel", "David", "male"],
+    voiceHints: [
+      "Microsoft Brian",
+      "Microsoft Steffan",
+      "Microsoft Guy",
+      "Daniel",
+      "David",
+      "male",
+    ],
   }),
   "drill-instructor": Object.freeze({
     id: "drill-instructor",
@@ -142,7 +164,10 @@ export function effectId(name) {
 /** Fold any spelling of a preset name to one of VOICE_PRESET_IDS. */
 export function normalizeVoicePreset(value) {
   if (!value) return null;
-  const key = String(value).trim().toLowerCase().replace(/[_\s]+/g, "-");
+  const key = String(value)
+    .trim()
+    .toLowerCase()
+    .replace(/[_\s]+/g, "-");
   if (VOICE_PRESETS[key]) return key;
   return PRESET_ALIASES[key] || null;
 }
@@ -192,7 +217,9 @@ export function normalizeEnvironment(environment) {
       for (const [key, on] of Object.entries(value)) if (on) addEffects(key);
       return;
     }
-    for (const part of String(value).toLowerCase().split(/[,\s]+/)) {
+    for (const part of String(value)
+      .toLowerCase()
+      .split(/[,\s]+/)) {
       const id = effectId(part);
       if (id) effects.add(id);
     }
@@ -205,7 +232,9 @@ export function normalizeEnvironment(environment) {
   if (
     raw.rain === true ||
     effects.has("rain") ||
-    ["rain", "rainy", "raining", "storm", "stormy", "downpour", "showers"].includes(weatherWord)
+    ["rain", "rainy", "raining", "storm", "stormy", "downpour", "showers"].includes(
+      weatherWord,
+    )
   ) {
     weather = "rain";
   }
@@ -241,7 +270,9 @@ export function normalizeEnvironment(environment) {
   strength = normalizeStrength(strength);
 
   stutter = Boolean(stutter || raw.stutter === true || effects.has("stutters"));
-  staticNoise = Boolean(staticNoise || raw.static === true || effects.has("radio-strength"));
+  staticNoise = Boolean(
+    staticNoise || raw.static === true || effects.has("radio-strength"),
+  );
 
   // A bare "radio-strength" cue means a weak net, not just a static overlay.
   if (effects.has("radio-strength") && strength > 0.8) strength = 0.45;
@@ -293,7 +324,11 @@ function mulberry32(seed) {
 }
 
 function makeNoiseBuffer(ctx, seconds, brown = false) {
-  const buffer = ctx.createBuffer(1, Math.max(1, Math.floor(ctx.sampleRate * seconds)), ctx.sampleRate);
+  const buffer = ctx.createBuffer(
+    1,
+    Math.max(1, Math.floor(ctx.sampleRate * seconds)),
+    ctx.sampleRate,
+  );
   const data = buffer.getChannelData(0);
   let last = 0;
   for (let i = 0; i < data.length; i++) {
@@ -349,7 +384,11 @@ const STYLE_ID = "pbr-effects-style";
  * @param {object} [options.environment] Canonical environment (see above).
  * @param {string} [options.voicePreset] One of VOICE_PRESET_IDS.
  */
-export function createRadioEffects({ container = null, environment = null, voicePreset = "calm-male" } = {}) {
+export function createRadioEffects({
+  container = null,
+  environment = null,
+  voicePreset = "calm-male",
+} = {}) {
   const isBrowser = typeof window !== "undefined" && typeof document !== "undefined";
   const host = resolveHost(container);
 
@@ -377,26 +416,32 @@ export function createRadioEffects({ container = null, environment = null, voice
   /* -------------------------------------------------------------- timers */
 
   function later(fn, ms) {
-    const id = setTimeout(() => {
-      timers.delete(id);
-      if (!destroyed) {
-        try {
-          fn();
-        } catch {
-          /* an effect callback must never break the call site */
+    const id = setTimeout(
+      () => {
+        timers.delete(id);
+        if (!destroyed) {
+          try {
+            fn();
+          } catch {
+            /* an effect callback must never break the call site */
+          }
         }
-      }
-    }, Math.max(0, ms));
+      },
+      Math.max(0, ms),
+    );
     timers.set(id, null);
     return id;
   }
 
   function wait(ms) {
     return new Promise((resolve) => {
-      const id = setTimeout(() => {
-        timers.delete(id);
-        resolve(!destroyed);
-      }, Math.max(0, ms));
+      const id = setTimeout(
+        () => {
+          timers.delete(id);
+          resolve(!destroyed);
+        },
+        Math.max(0, ms),
+      );
       timers.set(id, resolve);
     });
   }
@@ -429,7 +474,11 @@ export function createRadioEffects({ container = null, environment = null, voice
     }
     if (!list.length) return null;
 
-    const english = list.filter((v) => String(v.lang || "").toLowerCase().startsWith("en"));
+    const english = list.filter((v) =>
+      String(v.lang || "")
+        .toLowerCase()
+        .startsWith("en"),
+    );
     const pool = english.length ? english : list;
 
     for (const hint of cfg.voiceHints) {
@@ -763,7 +812,14 @@ export function createRadioEffects({ container = null, environment = null, voice
 
   function crackle(a, level = 1) {
     const start = a.ctx.currentTime + Math.random() * 0.02;
-    noiseBurst(a, start, 0.02 + Math.random() * 0.05, 0.028 * level, 900 + Math.random() * 2200, 2.4);
+    noiseBurst(
+      a,
+      start,
+      0.02 + Math.random() * 0.05,
+      0.028 * level,
+      900 + Math.random() * 2200,
+      2.4,
+    );
   }
 
   function boom(a, scale = 1) {
@@ -838,7 +894,10 @@ export function createRadioEffects({ container = null, environment = null, voice
 
   function scheduleTransmission(a, start, duration, text, presetId) {
     const strength = env.radio.strength;
-    const staticLevel = Math.min(0.32, (env.radio.static ? 0.07 : 0) + (1 - strength) * 0.22);
+    const staticLevel = Math.min(
+      0.32,
+      (env.radio.static ? 0.07 : 0) + (1 - strength) * 0.22,
+    );
 
     if (staticLevel > 0.002) {
       const g = a.rxStaticGain.gain;
@@ -853,7 +912,9 @@ export function createRadioEffects({ container = null, environment = null, voice
       const g = a.stutterGain.gain;
       g.cancelScheduledValues(start);
       g.setValueAtTime(1, start);
-      const rnd = mulberry32(hashString(`${presetId}:${text}`) + Math.round(strength * 997));
+      const rnd = mulberry32(
+        hashString(`${presetId}:${text}`) + Math.round(strength * 997),
+      );
       const count = Math.max(1, Math.min(3, Math.round(duration / 2.4)));
       for (let i = 0; i < count; i++) {
         const at = start + 0.25 + rnd() * Math.max(0.15, duration - 0.7);
@@ -933,7 +994,8 @@ export function createRadioEffects({ container = null, environment = null, voice
   function browserSpeak(text, presetId) {
     return new Promise((resolve) => {
       const synth = typeof window !== "undefined" ? window.speechSynthesis : null;
-      const Utterance = typeof window !== "undefined" ? window.SpeechSynthesisUtterance : null;
+      const Utterance =
+        typeof window !== "undefined" ? window.SpeechSynthesisUtterance : null;
       if (!synth || !Utterance) return resolve(false);
 
       const cfg = VOICE_PRESETS[presetId] || VOICE_PRESETS["field-radio"];
@@ -997,12 +1059,17 @@ export function createRadioEffects({ container = null, environment = null, voice
 
   function isMedia(value) {
     if (typeof value === "string") {
-      return /^(data:|blob:|https?:|file:)/i.test(value) || /\.(mp3|wav|ogg|m4a|aac)(\?|#|$)/i.test(value);
+      return (
+        /^(data:|blob:|https?:|file:)/i.test(value) ||
+        /\.(mp3|wav|ogg|m4a|aac)(\?|#|$)/i.test(value)
+      );
     }
     if (typeof Blob !== "undefined" && value instanceof Blob) return true;
     if (typeof ArrayBuffer !== "undefined" && value instanceof ArrayBuffer) return true;
     if (typeof AudioBuffer !== "undefined" && value instanceof AudioBuffer) return true;
-    return Boolean(value && typeof value === "object" && typeof value.currentSrc === "string");
+    return Boolean(
+      value && typeof value === "object" && typeof value.currentSrc === "string",
+    );
   }
 
   function speakOptions(input, extra) {
@@ -1102,9 +1169,12 @@ export function createRadioEffects({ container = null, environment = null, voice
     src.stop(t + 2.4);
 
     for (let i = 0; i < 8; i++) {
-      later(() => {
-        if (audio) crackle(audio, 0.6 + Math.random() * 0.5);
-      }, 120 + i * 260 + Math.random() * 150);
+      later(
+        () => {
+          if (audio) crackle(audio, 0.6 + Math.random() * 0.5);
+        },
+        120 + i * 260 + Math.random() * 150,
+      );
     }
     return wait(2500);
   }
@@ -1113,9 +1183,12 @@ export function createRadioEffects({ container = null, environment = null, voice
     const a = ensureAudio();
     if (!a) return Promise.resolve(false);
     boom(a, 1);
-    later(() => {
-      if (audio) boom(audio, 0.45);
-    }, 780 + Math.random() * 400);
+    later(
+      () => {
+        if (audio) boom(audio, 0.45);
+      },
+      780 + Math.random() * 400,
+    );
     return wait(1900);
   }
 

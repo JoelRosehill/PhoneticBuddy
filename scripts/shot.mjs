@@ -24,7 +24,7 @@ const edge = spawn(
     "--disable-gpu",
     "--hide-scrollbars",
   ],
-  { stdio: "ignore" }
+  { stdio: "ignore" },
 );
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -32,7 +32,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function target() {
   for (let i = 0; i < 60; i++) {
     try {
-      const list = await fetch(`http://127.0.0.1:${PORT}/json/list`).then((r) => r.json());
+      const list = await fetch(`http://127.0.0.1:${PORT}/json/list`).then((r) =>
+        r.json(),
+      );
       const page = list.find((t) => t.type === "page");
       if (page) return page;
     } catch {
@@ -92,7 +94,10 @@ if (script) {
   await sleep(4500);
 }
 
-const shot = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
+const shot = await send("Page.captureScreenshot", {
+  format: "png",
+  captureBeyondViewport: false,
+});
 fs.writeFileSync(out, Buffer.from(shot.result.data, "base64"));
 console.log(`wrote ${out} (${w}x${h} @2x)`);
 
