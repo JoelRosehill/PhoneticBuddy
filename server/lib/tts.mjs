@@ -43,7 +43,7 @@ export const VOICE_PRESETS = Object.freeze({
     id: "field-radio",
     label: "Field radio",
     description: "Clipped and flat. The default voice for line traffic.",
-    voice: "en-US-BrianNeural",
+    voice: "en-US-EricNeural",
     sapi: "Microsoft David Desktop",
     rate: 1.02,
     pitch: "-2Hz",

@@ -22,7 +22,7 @@ export const VOICE_PRESETS = [
 export const VOICE_PRESET_VOICES = {
   "calm-male": "en-US-GuyNeural",
   "tense-female": "en-US-JennyNeural",
-  "field-radio": "en-GB-RyanNeural",
+  "field-radio": "en-US-EricNeural",
   "drill-instructor": "en-US-ChristopherNeural",
 };
 
