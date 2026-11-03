@@ -1,0 +1,238 @@
+{
+  "id": "spell-and-grid",
+  "order": 2,
+  "category": "starter",
+  "title": "Spelling & Grid",
+  "summary": "Spell your callsign the NATO way, then pass a grid one digit at a time.",
+  "teaches": ["Phonetic alphabet", "Digit words", "Grid references"],
+  "difficulty": "intro",
+
+  "briefing": {
+    "overview": "You are {{player_callsign}}, holding the forward slope of a wooded ridge west of Riga. The net is up, but HQ's board is wrong: it has your callsign misspelled and your grid marked as a guess. HQ will ask you to spell your callsign with I SPELL, and you answer with the NATO words that make up your callsign. HQ accepts your spelling, admits the board was wrong, and then asks for your grid. You pass it one digit at a time. HQ reads it back and closes the net with OUT. Everything you say is being written down, so accuracy matters more than speed.",
+    "expect": [
+      "You check in first with BRAVO TWO ONE, THIS IS, your callsign, OVER.",
+      "HQ asks you to spell your callsign. The request begins with I SPELL.",
+      "Your callsign is already stored as NATO words, so you say each word separately: ALPHA, BRAVO, CHARLIE, and so on. Digits are spoken as WUN, TOO, TREE, FOWER, FIFE, SIX, SEVEN, AIT, NINER.",
+      "HQ's board shows a different callsign. That board is the thing that is wrong; your spelling is correct and HQ will say so.",
+      "HQ then asks for your grid. Pass it digit by digit, never as one number.",
+      "HQ may ask SAY AGAIN once before accepting the grid. I SAY AGAIN introduces the repeat.",
+      "HQ reads the grid back and closes with OUT. Do not answer OUT, and never say OVER AND OUT."
+    ],
+    "radioExamples": [
+      {
+        "prompt": "The net is silent. You are the calling station and transmit first.",
+        "reply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, OVER.",
+        "explain": "Name the station you want, then THIS IS, then your own callsign. OVER means you have finished and expect HQ to reply. You do not need a reason to call; checking in is enough."
+      },
+      {
+        "prompt": "{{player_callsign}}, THIS IS BRAVO TWO ONE, I SPELL YOUR CALLSIGN, OVER.",
+        "reply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, I SPELL {{player_callsign}}, OVER.",
+        "explain": "I SPELL announces that the next words are letters. Your callsign is already stored as NATO words, so say each word separately and clearly. Do not say the letters A-L-P-H-A, and do not run the words together. Each word is one letter."
+      },
+      {
+        "prompt": "{{player_callsign}}, THIS IS BRAVO TWO ONE, ROGER, CALLSIGN CORRECT, MY BOARD WAS WRONG, SEND YOUR GRID, OVER.",
+        "reply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, MY LOCATION GRID {{your_grid}}, OVER.",
+        "explain": "HQ has accepted your spelling and corrected its own board. It now wants your position as a grid. MY LOCATION GRID introduces it, then say {{your_grid}} as separate digit words, and finish with OVER."
+      },
+      {
+        "prompt": "{{player_callsign}}, THIS IS BRAVO TWO ONE, SAY AGAIN GRID, OVER.",
+        "reply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, I SAY AGAIN GRID {{your_grid}}, OVER.",
+        "explain": "SAY AGAIN means repeat the last thing you sent. Use I SAY AGAIN before the repeated grid. Do not apologise, explain, or send a different grid: a repeat request is routine radio traffic."
+      },
+      {
+        "prompt": "{{player_callsign}}, THIS IS BRAVO TWO ONE, ROGER, GRID {{your_grid}}, OUT.",
+        "reply": "No reply. OUT closes the net.",
+        "explain": "HQ reads your grid back so you can hear that it was copied correctly. OUT ends the exchange. Replying would reopen the net, and OVER AND OUT is never correct."
+      }
+    ]
+  },
+
+  "modes": {
+    "standard": {
+      "enabled": true,
+      "label": "STANDARD",
+      "description": "Full net procedure with a live operator. No step-by-step coaching; hints are available in the side panel."
+    },
+    "tutorial": {
+      "enabled": true,
+      "steps": [
+        {
+          "radioMessage": "The net is silent. You are the calling station, so you transmit first.",
+          "expectedReply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, OVER.",
+          "explanation": "Open the net by naming the station you want (BRAVO TWO ONE), then THIS IS, then your own callsign. OVER ends your transmission and tells HQ to answer. You do not need to explain why you are calling.",
+          "hint": "Called station, THIS IS, your callsign, OVER."
+        },
+        {
+          "radioMessage": "{{player_callsign}}, THIS IS BRAVO TWO ONE, I SPELL YOUR CALLSIGN, OVER.",
+          "expectedReply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, I SPELL {{player_callsign}}, OVER.",
+          "explanation": "I SPELL means the words that follow are letters, one NATO word per letter. Your callsign is already in that form: {{player_callsign}}. Say each word as a separate word, slowly and clearly. The mistake to avoid is saying the written letters instead of the phonetic words.",
+          "hint": "I SPELL, then each NATO word in your callsign, then OVER."
+        },
+        {
+          "radioMessage": "{{player_callsign}}, THIS IS BRAVO TWO ONE, ROGER, CALLSIGN CORRECT, MY BOARD WAS WRONG, SEND YOUR GRID, OVER.",
+          "expectedReply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, MY LOCATION GRID {{your_grid}}, OVER.",
+          "explanation": "HQ accepted your spelling and fixed its board. Now send your position. A grid is six digit words, each spoken separately: {{your_grid}}. Never read it as one number and never spell the digits. MY LOCATION GRID tells HQ what the figures are.",
+          "hint": "MY LOCATION GRID, then one word per digit, then OVER."
+        },
+        {
+          "radioMessage": "{{player_callsign}}, THIS IS BRAVO TWO ONE, SAY AGAIN GRID, OVER.",
+          "expectedReply": "BRAVO TWO ONE, THIS IS {{player_callsign}}, I SAY AGAIN GRID {{your_grid}}, OVER.",
+          "explanation": "SAY AGAIN asks for a repeat. Use I SAY AGAIN before the repeated grid. Send exactly the same grid, not a new one, and do not add an apology: the net only cares about the figures.",
+          "hint": "I SAY AGAIN GRID, then the same six digit words."
+        },
+        {
+          "radioMessage": "{{player_callsign}}, THIS IS BRAVO TWO ONE, ROGER, GRID {{your_grid}}, OUT.",
+          "expectedReply": "No reply. OUT closes the net.",
+          "explanation": "HQ reads the grid back to prove it copied correctly. OUT closes the exchange. Do not answer it; a reply would reopen the net, and OVER AND OUT is never used.",
+          "hint": "Stay off the microphone after OUT."
+        }
+      ]
+    },
+    "master": {
+      "enabled": true,
+      "strictFormat": "CALLSIGN + PROWORD + READBACK",
+      "restartOnFailure": true
+    }
+  },
+
+  "variables": {
+    "player_callsign": {
+      "source": "player",
+      "description": "Your own callsign, already converted from letters to NATO words. This is the spelling HQ must accept."
+    },
+    "board_callsign": {
+      "source": "derived",
+      "description": "The wrong callsign currently written on HQ's board. It differs from your callsign by one word, so correcting it is a single clear act."
+    },
+    "your_grid": {
+      "source": "variant",
+      "description": "Your six-figure location grid, spoken digit by digit."
+    },
+    "hq_grid": {
+      "source": "fixed",
+      "description": "Company HQ's own grid. Only revealed if the player asks correctly."
+    },
+    "time": {
+      "source": "variant",
+      "description": "Time on the net, four digit words then ZULU."
+    },
+    "weather": {
+      "source": "fixed",
+      "description": "Clear weather for this starter mission. No hazard effects are active."
+    }
+  },
+
+  "missionPlan": [
+    {
+      "id": "open-net",
+      "instruction": "Check in with BRAVO TWO ONE, THIS IS, your callsign, OVER.",
+      "checkpoint": false
+    },
+    {
+      "id": "spell-callsign",
+      "instruction": "Answer I SPELL with I SPELL and every NATO word of your callsign, in order.",
+      "checkpoint": true
+    },
+    {
+      "id": "pass-grid",
+      "instruction": "Send your location grid as six separate digit words.",
+      "checkpoint": true
+    },
+    {
+      "id": "accept-readback",
+      "instruction": "Hear HQ read the grid back and close with OUT. Do not reply.",
+      "checkpoint": true
+    }
+  ],
+
+  "environment": {
+    "weather": "clear",
+    "hazards": [],
+    "radio": {
+      "strength": 5,
+      "stutter": false,
+      "static": false
+    }
+  },
+
+  "voicePresets": ["calm-male", "tense-female", "field-radio", "drill-instructor"],
+
+  "map": { "lat": 56.9365, "lng": 24.0745 },
+
+  "base": {
+    "net": { "name": "BRAVO COMPANY COMMAND NET", "channel": "CHARLIE TWO" },
+    "stations": {
+      "player": { "callsign": "ALPHA WUN WUN", "role": "patrol commander" },
+      "ai": {
+        "callsign": "BRAVO TWO ONE",
+        "role": "company headquarters duty operator",
+        "voice": "en-US-GuyNeural",
+        "personality": "patient but exacting. Will not accept a figure it did not hear clearly."
+      }
+    },
+    "strictness": "RECRUIT",
+    "terrain": "forward slope of a wooded ridge, Riga outskirts",
+    "brief": "The net is up, but HQ's board is wrong. Your callsign is misspelled and your grid is a guess. You are on the wooded ridge west of Riga. Spell it properly with the NATO alphabet, then pass the grid digit by digit. Everything you say is being written down.",
+    "example_opening": "BRAVO TWO ONE, THIS IS {{player_callsign}}, OVER.",
+    "opening": "Player transmits first. If the player stays silent, transmit once: '{{player_callsign}}, THIS IS BRAVO TWO ONE, I SAY AGAIN, SPELL YOUR CALLSIGN, OVER.' and wait. Ask for the callsign spelling with I SPELL first. Your board is wrong: it shows {{board_callsign}}. The player's callsign IS {{player_callsign}} and that spelling is CORRECT: when you hear it, accept it with ROGER, CALLSIGN CORRECT and say you are correcting your own board. Your board is the thing that was wrong, never the player. Only after the spelling is accepted do you ask for the grid. When the grid arrives correct, YOU read it back to the player digit by digit and close the net with OUT in that same transmission. Never ask the player to read back its own position.",
+    "objectives": [
+      "Open the net correctly, then answer the spelling request",
+      "Use I SPELL, then NATO words for each letter of the callsign",
+      "Speak any digits in your callsign as words, not numerals",
+      "Pass your grid digit by digit, never as a number",
+      "Check HQ's readback of your grid and close the net with OUT",
+      "Never say OVER AND OUT"
+    ],
+    "completion_criteria": [
+      "the player spelled the callsign {{player_callsign}} correctly with I SPELL",
+      "the player passed the grid digit by digit",
+      "you read the grid back and closed the net with OUT"
+    ],
+    "common_errors": [
+      "Saying letters by name instead of ALPHA BRAVO CHARLIE",
+      "Saying three instead of TREE, five instead of FIFE",
+      "Reading a grid as one number instead of digit by digit",
+      "Forgetting I SPELL before spelling",
+      "Ignoring a CORRECTION",
+      "Saying OVER AND OUT"
+    ],
+    "ground_truth_template": [
+      "HQ's board shows the patrol as {{board_callsign}}; only that board is wrong, and it must be corrected",
+      "the player's correct callsign is {{player_callsign}}; accept that spelling the first time it is given",
+      "HQ already holds the patrol grid as {{your_grid}} from the last check-in",
+      "{{weather}}; expect one repeat request only if a figure is unclear",
+      "HQ wants the callsign spelled, then the grid confirmed digit by digit",
+      "HQ reads the patrol's grid back to the player and closes the net with OUT; the player never reads back its own position",
+      "HQ itself is at GRID {{hq_grid}}"
+    ],
+    "player_intel_template": {
+      "your_position_grid": "{{your_grid}}",
+      "callsign_spelling": "{{player_callsign}}",
+      "note": "Letters are phonetic words. Digits are spoken as words, not spelled."
+    },
+    "fixed_details": {
+      "hq_grid": "TOO SEVEN NINER FOWER WUN",
+      "weather": "clear, light wind"
+    }
+  },
+
+  "variants": {
+    "drill": {
+      "label": "DRILL",
+      "tagline": "Identical every run. Learn the shape of the exchange.",
+      "details": {
+        "your_grid": "TREE FOWER FIFE SIX SEVEN AIT",
+        "time": "ZERO FOWER TREE ZERO ZULU",
+        "weather": "clear, light wind"
+      }
+    },
+    "live": {
+      "label": "LIVE",
+      "tagline": "Same net, a new grid every run. Learn to hold digits in your head.",
+      "fields": {
+        "your_grid": "grid",
+        "time": "time"
+      }
+    }
+  }
+}

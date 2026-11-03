@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Secrets
+.env
+
+# Large local binaries and models (see README "Setup")
+bin/
+models/
+
+# Generated at runtime
+cache/
+logs/
+outputs/
+*.log
+
+# Test fixtures
+.pw-browsers/
+
+# Other tools' local state
+.phone/
+.opencode/

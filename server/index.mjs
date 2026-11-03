@@ -1,0 +1,692 @@
+import express from "express";
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { ROOT, systemPrompt, scenarioBlock } from "./lib/prompt.mjs";
+import { operatorTurn, debrief } from "./lib/deepseek.mjs";
+import { synthesize, warmCache } from "./lib/tts.mjs";
+import { transcribe, sttAvailable } from "./lib/stt.mjs";
+import {
+  publicMissions,
+  publicMission,
+  findMission,
+  buildRun,
+  voiceForPreset,
+  resolveVoicePreset,
+  VOICE_PRESETS,
+  MODES,
+} from "./lib/missions.mjs";
+import { parseCallsign, safeCallsign, DEFAULT_CALLSIGN } from "./lib/callsign.mjs";
+import { newSession, getSession, dropSession } from "./lib/sessions.mjs";
+import { validateRadioFormat } from "./lib/comm-format.mjs";
+
+const PORT = Number(process.env.PORT || 4321);
+const app = express();
+
+app.disable("x-powered-by");
+app.set("trust proxy", true);
+app.use(express.json({ limit: "12mb" }));
+
+const LOG = path.join(ROOT, "logs", "sessions.jsonl");
+fs.mkdirSync(path.dirname(LOG), { recursive: true });
+
+const PUBLIC = path.join(ROOT, "public");
+
+/**
+ * Asset cache-busting without a build step. The stamp is derived from the
+ * mtimes of the files the browser loads, so a restart after a deploy gives
+ * every asset a new URL. This is what stops Safari pairing a stale app.js
+ * with a fresh index.html.
+ */
+function assetVersion() {
+  const files = [
+    "app.js",
+    "effects.js",
+    "map.js",
+    "styles.css",
+    "geo/baltics.json",
+  ];
+  const stamp = files
+    .map((f) => {
+      try {
+        return fs.statSync(path.join(PUBLIC, f)).mtimeMs;
+      } catch {
+        return 0;
+      }
+    })
+    .join(":");
+  return crypto.createHash("sha1").update(stamp).digest("hex").slice(0, 8);
+}
+
+const VERSION = assetVersion();
+
+function indexHtml() {
+  const raw = fs.readFileSync(path.join(PUBLIC, "index.html"), "utf8");
+  return raw.replaceAll("__V__", VERSION);
+}
+
+function log(entry) {
+  try {
+    fs.appendFileSync(LOG, JSON.stringify({ at: new Date().toISOString(), ...entry }) + "\n");
+  } catch {
+    /* logging must never break a transmission */
+  }
+}
+
+/* ------------------------------------------------------------------ shared */
+
+function fail(status, error, detail) {
+  return { status, body: detail ? { error, detail } : { error } };
+}
+
+function resolveCallsign(raw) {
+  if (raw === undefined) return { ok: true, value: DEFAULT_CALLSIGN };
+  const parsed = parseCallsign(raw);
+  return parsed.ok
+    ? { ok: true, value: parsed.value }
+    : { ok: false, status: 400, body: { error: parsed.error } };
+}
+
+function resolvePreset(mission, requested) {
+  const wanted =
+    typeof requested === "string" ? requested.trim().toLowerCase() : requested;
+  if (
+    wanted !== undefined &&
+    wanted !== null &&
+    wanted !== "" &&
+    !VOICE_PRESETS.includes(wanted)
+  ) {
+    return {
+      ok: false,
+      status: 400,
+      body: { error: "unknown voice preset", allowed: VOICE_PRESETS },
+    };
+  }
+  return { ok: true, value: resolveVoicePreset(mission, wanted) };
+}
+
+async function speak(text, session) {
+  try {
+    // Stage directions such as "(static swallows the last word)" belong on
+    // screen, not in the synthesiser. Strip them before speaking.
+    const spoken = String(text || "")
+      .replace(/\([^)]*\)/g, " ")
+      .replace(/\s{2,}/g, " ")
+      .trim();
+    if (!spoken) return { audio: null, tts: 0, effects: null };
+
+    const voice =
+      session.voice || session.scenario?.stations?.ai?.voice || "en-US-GuyNeural";
+    const out = await Promise.race([
+      synthesize(spoken, voice, {
+        voicePreset: session.voicePreset,
+        environment: session.environment,
+      }),
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error("tts timeout")), 8000)
+      ),
+    ]);
+    return {
+      audio: `data:${out.mime};base64,${out.buffer.toString("base64")}`,
+      tts: out.ms,
+      effects: out.effects || null,
+    };
+  } catch (err) {
+    log({ event: "tts_error", sessionId: session.id, message: err.message });
+    return { audio: null, tts: 0, effects: null };
+  }
+}
+
+function lastAnalysis(session) {
+  for (let i = session.history.length - 1; i >= 0; i -= 1) {
+    if (session.history[i].role === "player") return session.history[i].analysis;
+  }
+  return null;
+}
+
+/** Allow the player to switch operator preset mid-net from the UI. */
+function applyVoicePreset(session, requested) {
+  if (typeof requested !== "string") return;
+  const wanted = requested.trim().toLowerCase();
+  if (!VOICE_PRESETS.includes(wanted)) return;
+  session.voicePreset = wanted;
+  session.voice = voiceForPreset(
+    wanted,
+    session.scenario?.stations?.ai?.voice
+  );
+}
+
+/** Shared session-start body so /start, /restart and the legacy route agree. */
+async function prepareSession(mission, { mode, voicePreset, callsign, variant }) {
+  const requestedMode = String(mode || "standard").toLowerCase();
+  const resolvedMode = MODES.includes(requestedMode) ? requestedMode : null;
+  if (!resolvedMode) return fail(400, "unknown mode", `mode must be one of ${MODES.join(", ")}`);
+
+  if (resolvedMode === "tutorial") {
+    const tutorial = mission.modes?.tutorial;
+    if (!tutorial?.enabled || !tutorial.steps?.length) {
+      return fail(400, "tutorial not available for this mission");
+    }
+  }
+  if (resolvedMode === "master" && mission.modes?.master?.enabled === false) {
+    return fail(400, "master mode not available for this mission");
+  }
+
+  const call = resolveCallsign(callsign);
+  if (!call.ok) return fail(call.status, call.body.error);
+
+  const preset = resolvePreset(mission, voicePreset);
+  if (!preset.ok) return fail(preset.status, preset.body.error, preset.body.allowed);
+
+  let run;
+  try {
+    run = await buildRun(mission, resolvedMode, call.value, { variant });
+  } catch (err) {
+    log({
+      event: "run_error",
+      missionId: mission.id,
+      mode: resolvedMode,
+      message: err.message,
+    });
+    return fail(502, "could not prepare the mission", err.message);
+  }
+
+  const session = newSession(mission, run, {
+    mode: resolvedMode,
+    voicePreset: preset.value,
+    voice: voiceForPreset(preset.value, run.voice),
+  });
+
+  const step = resolvedMode === "tutorial" ? session.currentTutorialStep() : null;
+  const firstMessage = step ? step.radioMessage : run.firstMessage;
+
+  session.recordOperator({
+    say: firstMessage,
+    expect: /OVER\s*[.!]?\s*$/i.test(firstMessage) ? "reply" : "none",
+    signal: null,
+    errors: [],
+    complete: false,
+  });
+
+  log({
+    event: "session_start",
+    sessionId: session.id,
+    mission: mission.id,
+    mode: resolvedMode,
+    voicePreset: preset.value,
+    callsign: run.callsign,
+  });
+
+  return {
+    status: 200,
+    session,
+    firstMessage,
+    step,
+    mission,
+    mode: resolvedMode,
+    voicePreset: preset.value,
+    callsign: run.callsign,
+  };
+}
+
+function sessionBody(prepared) {
+  const { session, firstMessage, step, mission, mode, voicePreset, callsign } =
+    prepared;
+  return {
+    sessionId: session.id,
+    firstMessage,
+    ...(step ? { tutorialStep: step } : {}),
+    mode,
+    variant: session.variant,
+    voicePreset,
+    callsign,
+    environment: session.environment,
+    metadata: session.metadata(),
+    mission: publicMission(mission, callsign, session.details),
+    packet: session.packet,
+  };
+}
+
+/* -------------------------------------------------------------- turn logic */
+
+async function handleTurn(session, transcript, { dashboardOpen = false, sttMs = 0 } = {}) {
+  session.setDashboardOpen(dashboardOpen);
+
+  if (session.restartRequired && session.failed) {
+    return {
+      ok: false,
+      reply: "RESTART REQUIRED. This master run has ended.",
+      restartRequired: true,
+      failed: {
+        expected: session.failed.expected,
+        actual: session.failed.actual,
+        reason: session.failed.reason,
+      },
+      debrief: {
+        summary: session.failed.reason,
+        exactMistakes: session.failed.mistakes,
+      },
+      metadata: session.metadata(),
+      mode: session.mode,
+      voicePreset: session.voicePreset,
+      environment: session.environment,
+    };
+  }
+
+  session.recordPlayer(transcript);
+  const analysis = lastAnalysis(session);
+
+  /* ------------------------------------------------------------- tutorial */
+  if (session.mode === "tutorial") {
+    const step = session.currentTutorialStep();
+    if (!step) {
+      return {
+        ok: true,
+        reply: "ROGER, OUT.",
+        complete: true,
+        debrief: session.completionDebrief(),
+        metadata: session.metadata(),
+        mode: session.mode,
+        voicePreset: session.voicePreset,
+        environment: session.environment,
+        playerText: transcript,
+        analysis,
+      };
+    }
+
+    const result = session.submitTutorial(transcript);
+    const next = result.next;
+    const closing = session.tutorial?.closing || "ROGER, OUT.";
+    const reply = result.matched
+      ? next
+        ? next.radioMessage
+        : closing
+      : step.radioMessage;
+    const expect = /\bOVER\s*[.!]?\s*$/i.test(reply) ? "reply" : "none";
+
+    session.recordOperator({
+      say: reply,
+      expect,
+      signal: null,
+      errors: [],
+      complete: result.finished,
+    });
+
+    const { audio, tts, effects } = /\b(OVER|OUT)\s*[.!]?\s*$/i.test(reply)
+      ? await speak(reply, session)
+      : { audio: null, tts: 0, effects: null };
+
+    return {
+      ok: true,
+      reply,
+      say: reply,
+      expect,
+      complete: result.finished,
+      tutorialFeedback: result.feedback,
+      ...(next ? { tutorialStep: next } : {}),
+      ...(result.finished ? { debrief: session.completionDebrief() } : {}),
+      playerText: transcript,
+      analysis,
+      audio,
+      effects,
+      timing: { stt: sttMs, llm: 0, tts },
+      metadata: session.metadata(),
+      mode: session.mode,
+      voicePreset: session.voicePreset,
+      environment: session.environment,
+    };
+  }
+
+  /* --------------------------------------------------------------- master */
+  if (session.mode === "master") {
+    const validation = validateRadioFormat(transcript, {
+      operatorCallsign: session.scenario.stations.ai.callsign,
+      playerCallsign: session.scenario.stations.player.callsign,
+      expectReadback: session.master.expectReadback,
+      lastOperatorMessage: session.master.lastOperatorMessage,
+    });
+    session.master.checks.push(validation);
+
+    log({
+      event: "master_check",
+      sessionId: session.id,
+      ok: validation.ok,
+      reason: validation.reason,
+      mistakes: validation.mistakes,
+    });
+
+    if (!validation.ok) {
+      const failure = session.failMaster(validation);
+      return {
+        ...failure,
+        playerText: transcript,
+        analysis,
+        audio: null,
+        effects: null,
+        timing: { stt: sttMs, llm: 0, tts: 0 },
+        metadata: session.metadata(),
+        mode: session.mode,
+        voicePreset: session.voicePreset,
+        environment: session.environment,
+      };
+    }
+  }
+
+  /* ------------------------------------------------- standard and master LLM */
+  let reply;
+  try {
+    reply = await operatorTurn({
+      system: systemPrompt(),
+      scenario: scenarioBlock({
+        ...session.scenario,
+        mode: session.mode,
+        dashboardOpen: session.dashboardOpen,
+      }),
+      history: session.history.slice(0, -1),
+      playerText: transcript,
+    });
+  } catch (err) {
+    log({ event: "llm_error", sessionId: session.id, message: err.message });
+    const e = new Error("operator did not answer");
+    e.status = 502;
+    e.detail = err.message;
+    throw e;
+  }
+
+  session.recordOperator(reply);
+  const { audio, tts, effects } = await speak(reply.say, session);
+
+  log({
+    event: "turn",
+    sessionId: session.id,
+    mission: session.mission.id,
+    mode: session.mode,
+    variant: session.variant,
+    player: transcript,
+    operator: reply.say,
+    expect: reply.expect,
+    complete: reply.complete,
+    sttMs,
+    llmMs: reply.ms,
+    ttsMs: tts,
+    usage: reply.usage,
+  });
+
+  return {
+    ok: true,
+    reply: reply.say,
+    say: reply.say,
+    expect: reply.expect,
+    signal: reply.signal,
+    instructor: reply.instructor,
+    complete: Boolean(reply.complete),
+    playerText: transcript,
+    analysis,
+    audio,
+    effects,
+    timing: { stt: sttMs, llm: reply.ms, tts },
+    ...(reply.complete ? { debrief: session.completionDebrief() } : {}),
+    metadata: session.metadata(),
+    mode: session.mode,
+    voicePreset: session.voicePreset,
+    environment: session.environment,
+  };
+}
+
+async function readPlayerText(body) {
+  const hasTranscript =
+    body?.transcript !== undefined && String(body.transcript).trim().length > 0;
+  const raw = hasTranscript ? body.transcript : body?.text;
+  let playerText = String(raw ?? "").trim();
+  let sttMs = 0;
+
+  if (!playerText && body?.audioBase64) {
+    try {
+      const wav = Buffer.from(body.audioBase64, "base64");
+      const out = await transcribe(wav);
+      playerText = out.text;
+      sttMs = out.ms;
+    } catch (err) {
+      return { ok: false, status: 422, body: { error: "could not transcribe audio", detail: err.message } };
+    }
+  }
+
+  if (!playerText) {
+    return { ok: false, status: 422, body: { error: "nothing to transmit" } };
+  }
+  return { ok: true, text: playerText, sttMs };
+}
+
+/* ----------------------------------------------------------------- routes */
+
+app.get("/api/health", (_req, res) => {
+  res.json({
+    ok: true,
+    build: VERSION,
+    stt: sttAvailable(),
+    deepseek: Boolean(process.env.DEEPSEEK_API_KEY),
+    model: process.env.DEEPSEEK_MODEL || "deepseek-chat",
+    voice: process.env.OPERATOR_VOICE || "en-US-GuyNeural",
+    host: process.env.PUBLIC_HOST || null,
+    modes: MODES,
+    voicePresets: VOICE_PRESETS,
+  });
+});
+
+/** Contract: GET /api/missions -> Mission[] */
+app.get("/api/missions", (req, res) => {
+  res.json(publicMissions(safeCallsign(req.query.callsign)));
+});
+
+app.get("/api/missions/:id", (req, res) => {
+  const mission = findMission(req.params.id);
+  if (!mission) return res.status(404).json({ error: "mission not found" });
+  res.json(publicMission(mission, safeCallsign(req.query.callsign)));
+});
+
+/** Contract: POST /api/session/start */
+app.post("/api/session/start", async (req, res) => {
+  const body = req.body || {};
+  const mission = findMission(body.missionId);
+  if (!mission) return res.status(404).json({ error: "mission not found" });
+
+  const prepared = await prepareSession(mission, {
+    mode: body.mode || "standard",
+    voicePreset: body.voicePreset,
+    callsign: body.callsign,
+  });
+  if (prepared.status !== 200) {
+    return res.status(prepared.status).json(prepared.body);
+  }
+  res.json(sessionBody(prepared));
+});
+
+/** Contract: POST /api/session/:id/turn */
+app.post("/api/session/:id/turn", async (req, res) => {
+  const session = getSession(req.params.id);
+  if (!session) return res.status(404).json({ error: "session expired, start again" });
+
+  const input = await readPlayerText(req.body || {});
+  if (!input.ok) return res.status(input.status).json(input.body);
+
+  applyVoicePreset(session, req.body?.voicePreset);
+
+  try {
+    const body = await handleTurn(session, input.text, {
+      dashboardOpen: req.body?.dashboardOpen === true,
+      sttMs: input.sttMs,
+    });
+    res.json(body);
+  } catch (err) {
+    log({ event: "turn_error", sessionId: session.id, message: err.message });
+    res.status(err.status || 502).json({
+      error: err.message || "operator did not answer",
+      ...(err.detail ? { detail: err.detail } : {}),
+    });
+  }
+});
+
+/** Contract: POST /api/session/:id/restart */
+app.post("/api/session/:id/restart", async (req, res) => {
+  const old = getSession(req.params.id);
+  if (!old) return res.status(404).json({ error: "session expired, start again" });
+
+  const mission = findMission(old.mission.id) || old.mission;
+  const prepared = await prepareSession(mission, {
+    mode: old.mode,
+    voicePreset: old.voicePreset,
+    callsign: old.callsign,
+  });
+  if (prepared.status !== 200) {
+    return res.status(prepared.status).json(prepared.body);
+  }
+
+  dropSession(old.id);
+  log({
+    event: "session_restart",
+    oldSessionId: old.id,
+    sessionId: prepared.session.id,
+    mission: mission.id,
+    mode: old.mode,
+  });
+  res.json(sessionBody(prepared));
+});
+
+/* -------------------------------------------------- legacy v2 API (scripts) */
+
+app.post("/api/session", async (req, res) => {
+  const body = req.body || {};
+  const mission = findMission(body.missionId);
+  if (!mission) return res.status(404).json({ error: "mission not found" });
+
+  const prepared = await prepareSession(mission, {
+    mode: "standard",
+    voicePreset: body.voicePreset,
+    callsign: body.callsign,
+    variant: body.variant,
+  });
+  if (prepared.status !== 200) {
+    return res.status(prepared.status).json(prepared.body);
+  }
+  res.json(sessionBody(prepared));
+});
+
+app.post("/api/turn", async (req, res) => {
+  const session = getSession(req.body?.sessionId);
+  if (!session) return res.status(404).json({ error: "session expired, start again" });
+
+  const input = await readPlayerText(req.body || {});
+  if (!input.ok) return res.status(input.status).json(input.body);
+
+  applyVoicePreset(session, req.body?.voicePreset);
+
+  try {
+    const body = await handleTurn(session, input.text, {
+      dashboardOpen: req.body?.dashboardOpen === true,
+      sttMs: input.sttMs,
+    });
+    res.json(body);
+  } catch (err) {
+    log({ event: "turn_error", sessionId: session.id, message: err.message });
+    res.status(err.status || 502).json({
+      error: err.message || "operator did not answer",
+      ...(err.detail ? { detail: err.detail } : {}),
+    });
+  }
+});
+
+function formatDebrief(payload) {
+  return [
+    `AFTER ACTION: ${payload.summary}`,
+    ...(payload.exactMistakes || []).map((line) => `- ${line}`),
+    "Practice the correct format, then run the mission again.",
+  ].join("\n");
+}
+
+app.post("/api/debrief", async (req, res) => {
+  const session = getSession(req.body?.sessionId);
+  if (!session) return res.status(404).json({ error: "session expired, start again" });
+
+  if (session.failed || session.completed) {
+    const payload = session.completionDebrief();
+    log({ event: "debrief", sessionId: session.id, scores: session.scores });
+    return res.json({ text: formatDebrief(payload), ...payload, scores: session.scores });
+  }
+
+  const scores = session.scores;
+  let text = "";
+  try {
+    text = await debrief({
+      scenario: {
+        title: `${session.mission.title} (${session.mode.toUpperCase()})`,
+        objectives: session.scenario.objectives,
+      },
+      transcript: session.transcript(),
+      scores,
+    });
+  } catch (err) {
+    log({ event: "debrief_error", sessionId: session.id, message: err.message });
+    text =
+      "WHAT WORKED: the net stayed open and you passed traffic.\n" +
+      "PROTOCOL ERRORS: see the measured list below.\n" +
+      "CORRECT FORM: end every transmission with OVER or OUT, never OVER AND OUT.\n" +
+      "PRACTISE NEXT: repeat this mission and keep every transmission under twenty words.";
+  }
+
+  log({ event: "debrief", sessionId: session.id, scores });
+  res.json({ text, scores });
+});
+
+app.post("/api/reset", async (req, res) => {
+  const old = getSession(req.body?.sessionId);
+  const mission = old?.mission || findMission(req.body?.missionId);
+  if (!mission) return res.status(404).json({ error: "mission not found" });
+
+  const prepared = await prepareSession(mission, {
+    mode: old?.mode || "standard",
+    voicePreset: old?.voicePreset,
+    callsign: old?.callsign || safeCallsign(req.body?.callsign),
+    variant: old?.variant || req.body?.variant,
+  });
+  if (prepared.status !== 200) {
+    return res.status(prepared.status).json(prepared.body);
+  }
+
+  if (old) dropSession(old.id);
+  log({
+    event: "session_reset",
+    sessionId: prepared.session.id,
+    mission: mission.id,
+    mode: prepared.mode,
+  });
+  res.json(sessionBody(prepared));
+});
+
+/* ---------------------------------------------------------------- static */
+
+app.use(
+  express.static(PUBLIC, {
+    index: false,
+    etag: true,
+    lastModified: true,
+    maxAge: 0,
+    setHeaders(res) {
+      // Header-cache nothing: the URL stamp is the cache buster, and a
+      // revalidation costs one tiny 304.
+      res.setHeader("Cache-Control", "no-cache");
+    },
+  })
+);
+
+app.use((req, res) => {
+  if (req.path.startsWith("/api/")) return res.status(404).json({ error: "not found" });
+  res.setHeader("Cache-Control", "no-cache");
+  res.type("html").send(indexHtml());
+});
+
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`PhoneticBuddy on http://0.0.0.0:${PORT}`);
+  console.log(`  stt: ${sttAvailable() ? "ready" : "missing binary or model"}`);
+  console.log(`  host: ${process.env.PUBLIC_HOST || "(direct)"}`);
+  warmCache().then(() => console.log("  tts cache warm"));
+});
