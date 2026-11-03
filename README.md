@@ -160,6 +160,7 @@ npm run eval            # operator prompt regression (14 scripted turns)
 node scripts/merge-check.mjs   # catalogue, tutorial walkthrough, master fail+restart, audio
 node scripts/touch-test.mjs    # real touch: pack tap, mission tap, drag
 node scripts/complete-check.mjs # every mission completes when played to its script
+node scripts/stt-bench.mjs     # speech recognition word error rate on radio phrases
 ```
 
 ## How a mission becomes a run
@@ -198,6 +199,7 @@ server/lib/prompt.mjs         loads the role spec, builds the scenario block
 server/lib/deepseek.mjs       chat completions + debrief generation
 server/lib/tts.mjs            Edge neural voices, cached, SAPI fallback
 server/lib/stt.mjs            whisper.cpp wrapper + radio transcript normaliser
+server/lib/radiotext.mjs      corrects speech to radio words and this net's callsigns
 server/lib/rate-limit.mjs     per-IP limiter on the routes that spend credit
 test/                         unit tests (node:test), run by npm test
 server/lib/sessions.mjs       session state, protocol metrics, scoring
