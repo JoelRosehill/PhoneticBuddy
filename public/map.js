@@ -13,7 +13,8 @@ import { t } from "./i18n.js";
 const GEO_URL = "/geo/baltics.json";
 
 const PACK_OPEN = 1.8; // pack point expands into its theme
-const MISSIONS = 25; // individual mission points appear
+const EXPAND_START = 7; // a pack begins to spread into its missions
+const EXPAND_END = 22; // every mission is out and labelled
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const mercY = (lat) => {
@@ -51,6 +52,7 @@ export class MissionMap {
     this.host.innerHTML = `
       <div class="mapstage">
         <svg class="mapsvg" aria-hidden="true"><g class="mapcam"></g></svg>
+        <svg class="mapspokes" aria-hidden="true"></svg>
         <div class="mappins"></div>
         <div class="maplabels" id="mapLabels"></div>
         <div class="mapcities" id="mapCities"></div>
@@ -69,6 +71,7 @@ export class MissionMap {
     this.svg = this.host.querySelector(".mapsvg");
     this.group = this.host.querySelector(".mapcam");
     this.pinLayer = this.host.querySelector(".mappins");
+    this.spokes = this.host.querySelector(".mapspokes");
     this.labelLayer = this.host.querySelector("#mapLabels");
     this.cityLayer = this.host.querySelector("#mapCities");
     this.cityEls = [];
@@ -115,7 +118,8 @@ export class MissionMap {
   destroy() {
     this.observer?.disconnect();
     if (this.onWinResize) window.removeEventListener("resize", this.onWinResize);
-    cancelAnimationFrame(this.frame);
+    this.cancelFlight();
+    this.stopGlide();
   }
 
   /** Static map text in the current language. Pins and labels follow in updatePins. */
@@ -137,7 +141,13 @@ export class MissionMap {
   /* ----------------------------------------------------------------- input */
 
   bind() {
+    this.vel = { x: 0, y: 0 };
+    this.lastMove = 0;
+
     this.stage.addEventListener("pointerdown", (e) => {
+      // Any touch takes the camera back from a flight or a glide.
+      this.cancelFlight();
+      this.stopGlide();
       if (e.target.closest("button") || e.target.closest("[data-pack]")) {
         // Never capture a gesture that starts on a pin: pointer capture
         // retargets the click to the stage, which would swallow the tap.
@@ -151,6 +161,8 @@ export class MissionMap {
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       this.moved = 0;
       this.pinchDist = null;
+      this.vel = { x: 0, y: 0 };
+      this.lastMove = performance.now();
     });
 
     this.stage.addEventListener("pointermove", (e) => {
@@ -174,29 +186,46 @@ export class MissionMap {
         const [a, b] = [...this.pointers.values()];
         const dist = Math.hypot(a.x - b.x, a.y - b.y);
         const rect = this.stage.getBoundingClientRect();
-        // zoomAt works in stage coordinates, not page coordinates.
-        const mid = {
-          x: (a.x + b.x) / 2 - rect.left,
-          y: (a.y + b.y) / 2 - rect.top,
-        };
-        if (this.pinchDist) {
+        const mid = { x: (a.x + b.x) / 2 - rect.left, y: (a.y + b.y) / 2 - rect.top };
+        if (this.pinchDist && this.pinchMid) {
+          // Pinch zooms around the fingers and pans with them.
+          this.cam.tx += mid.x - this.pinchMid.x;
+          this.cam.ty += mid.y - this.pinchMid.y;
           this.zoomAt(mid, dist / this.pinchDist, false);
         }
         this.pinchDist = dist;
+        this.pinchMid = mid;
         this.moved = 99;
+        this.vel = { x: 0, y: 0 };
         return;
       }
 
+      const now = performance.now();
+      const dt = Math.max(1, now - this.lastMove);
+      this.lastMove = now;
       const dx = p.x - prev.x;
       const dy = p.y - prev.y;
+      // Smoothed release velocity, in px per ms.
+      this.vel = {
+        x: this.vel.x * 0.75 + (dx / dt) * 0.25,
+        y: this.vel.y * 0.75 + (dy / dt) * 0.25,
+      };
       this.moved += Math.abs(dx) + Math.abs(dy);
       this.pan(dx, dy);
     });
 
     const end = (e) => {
+      const wasPan =
+        !this.onPin && this.pointers.has(e.pointerId) && this.pointers.size === 1;
       this.onPin = false;
       this.pointers.delete(e.pointerId);
-      this.pinchDist = null;
+      if (this.pointers.size < 2) {
+        this.pinchDist = null;
+        this.pinchMid = null;
+      }
+      // A flick keeps gliding, unless the finger rested before lifting.
+      if (wasPan && this.moved > 8 && performance.now() - this.lastMove < 80)
+        this.glide();
     };
     this.stage.addEventListener("pointerup", end);
     this.stage.addEventListener("pointercancel", end);
@@ -205,24 +234,19 @@ export class MissionMap {
       "wheel",
       (e) => {
         e.preventDefault();
+        this.cancelFlight();
+        this.stopGlide();
         const rect = this.stage.getBoundingClientRect();
+        // Line-mode wheels report ~3 per notch, pixel-mode ~100: normalise.
+        const delta = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
         this.zoomAt(
           { x: e.clientX - rect.left, y: e.clientY - rect.top },
-          Math.pow(1.0016, -e.deltaY),
+          Math.pow(1.0016, -clamp(delta, -240, 240)),
           false,
         );
       },
       { passive: false },
     );
-
-    this.stage.addEventListener("click", (e) => {
-      if (this.moved > 8) return;
-      const pack = e.target.closest("[data-pack]");
-      if (pack) {
-        const p = this.packs[Number(pack.dataset.pack)];
-        if (p) this.focusRiga();
-      }
-    });
 
     this.stage.addEventListener("dblclick", (e) => {
       if (e.target.closest(".pin") || e.target.closest("button")) return;
@@ -251,78 +275,59 @@ export class MissionMap {
   pan(dx, dy) {
     this.cam.tx += dx;
     this.cam.ty += dy;
-    this.apply(false);
+    this.apply();
+  }
+
+  /** After a flick: keep moving and slow down, like a sheet slid across a table. */
+  glide() {
+    this.stopGlide();
+    let last = performance.now();
+    const step = (now) => {
+      const dt = Math.min(40, now - last);
+      last = now;
+      const decay = Math.pow(0.94, dt / 16);
+      this.vel = { x: this.vel.x * decay, y: this.vel.y * decay };
+      const before = { tx: this.cam.tx, ty: this.cam.ty };
+      this.pan(this.vel.x * dt, this.vel.y * dt);
+      // Stop at the sheet edge instead of pushing against it.
+      if (Math.abs(this.cam.tx - before.tx) < 0.05) this.vel.x = 0;
+      if (Math.abs(this.cam.ty - before.ty) < 0.05) this.vel.y = 0;
+      if (Math.hypot(this.vel.x, this.vel.y) > 0.015)
+        this.glideFrame = requestAnimationFrame(step);
+    };
+    this.glideFrame = requestAnimationFrame(step);
+  }
+
+  stopGlide() {
+    cancelAnimationFrame(this.glideFrame);
+    this.glideFrame = null;
   }
 
   /**
-   * Keep the country box on screen. Zoomed in this pins the viewport inside
-   * the box; zoomed out it keeps the box inside the viewport. Without it a
-   * single flick leaves you staring at an empty grid with no way back.
-   */
-  /**
-   * The area the camera is allowed to show. At country level it is the map
-   * box; once the pack is open it is the mission cluster, so panning cannot
-   * leave you staring at an empty field.
+   * The area the camera may show: the map's own box. It never changes with
+   * zoom, so crossing a zoom level can never make the view jump.
    */
   bounds() {
     if (!this.geo) return null;
-
-    if (this.rel < MISSIONS || !this.packs.length) {
-      const b = this.geo.box;
-      return {
-        x0: px(b.minLng),
-        x1: px(b.maxLng),
-        y0: py(b.maxLat),
-        y1: py(b.minLat),
-      };
-    }
-
-    const pack = this.activePack || this.packs[0];
-    const pts = [{ lat: pack.lat, lng: pack.lng }, ...pack.missionEls];
-    const xs = pts.map((p) => px(p.lng));
-    const ys = pts.map((p) => py(p.lat));
-    const x0 = Math.min(...xs);
-    const x1 = Math.max(...xs);
-    const y0 = Math.min(...ys);
-    const y1 = Math.max(...ys);
-    const pad = Math.max(x1 - x0, y1 - y0, 1e-6) * 0.5;
-
-    return { x0: x0 - pad, x1: x1 + pad, y0: y0 - pad, y1: y1 + pad };
+    const b = this.geo.box;
+    return { x0: px(b.minLng), x1: px(b.maxLng), y0: py(b.maxLat), y1: py(b.minLat) };
   }
 
-  /**
-   * Keep the allowed area on screen. If it is smaller than the viewport it is
-   * centred; if it is larger, the viewport stays inside it.
-   */
-  clampPan() {
+  /** Keep the box on screen: centred when smaller than the view, otherwise covering it. */
+  clampCam(cam) {
     const b = this.bounds();
-    if (!b || !this.size.w) return;
-
-    const s = this.cam.s;
-    const left = b.x0 * s;
-    const right = b.x1 * s;
-    const top = b.y0 * s;
-    const bottom = b.y1 * s;
-    const w = this.size.w;
-    const h = this.size.h;
-    const bw = right - left;
-    const bh = bottom - top;
-
-    if (bw <= w) this.cam.tx = (w - bw) / 2 - left;
-    else
-      this.cam.tx = clamp(
-        this.cam.tx,
-        Math.min(-left, w - right),
-        Math.max(-left, w - right),
-      );
-
-    if (bh <= h) this.cam.ty = (h - bh) / 2 - top;
-    else
-      this.cam.ty = clamp(
-        this.cam.ty,
-        Math.min(-top, h - bottom),
-        Math.max(-top, h - bottom),
-      );
+    if (!b || !this.size.w) return cam;
+    const out = { ...cam };
+    const { w, h } = this.size;
+    const left = b.x0 * out.s;
+    const right = b.x1 * out.s;
+    const top = b.y0 * out.s;
+    const bottom = b.y1 * out.s;
+    if (right - left <= w) out.tx = (w - (right - left)) / 2 - left;
+    else out.tx = clamp(out.tx, w - right, -left);
+    if (bottom - top <= h) out.ty = (h - (bottom - top)) / 2 - top;
+    else out.ty = clamp(out.ty, h - bottom, -top);
+    return out;
   }
 
   zoomAt(point, factor, animate) {
@@ -333,42 +338,68 @@ export class MissionMap {
       tx: point.x - (point.x - this.cam.tx) * ratio,
       ty: point.y - (point.y - this.cam.ty) * ratio,
     };
-    if (animate) this.animateTo(next);
+    if (animate) this.flyTo(next);
     else {
       this.cam = next;
-      this.apply(false);
+      this.apply();
     }
   }
 
   focusOn(lat, lng, rel) {
-    const wx = px(lng);
-    const wy = py(lat);
     const s = clamp(this.fit * rel, this.fit, this.fit * 260);
-    this.animateTo({
+    this.flyTo({
       s,
-      tx: this.size.w / 2 - wx * s,
-      ty: this.size.h / 2 - wy * s,
+      tx: this.size.w / 2 - px(lng) * s,
+      ty: this.size.h / 2 - py(lat) * s,
     });
   }
 
-  animateTo(target) {
-    cancelAnimationFrame(this.frame);
+  /**
+   * Fly the camera: the view centre moves in a straight line while the scale
+   * changes geometrically, so a zoom of 30x feels as even as a zoom of 2x.
+   * Only the destination is clamped; nothing snaps mid-flight.
+   */
+  flyTo(target, ms) {
+    this.cancelFlight();
+    this.stopGlide();
+    const to = this.clampCam(target);
     const from = { ...this.cam };
+    const { w, h } = this.size;
+    const c0 = { x: (w / 2 - from.tx) / from.s, y: (h / 2 - from.ty) / from.s };
+    const c1 = { x: (w / 2 - to.tx) / to.s, y: (h / 2 - to.ty) / to.s };
+    const zoomSteps = Math.abs(Math.log2(to.s / from.s));
+    const travel =
+      Math.hypot((c1.x - c0.x) * from.s, (c1.y - c0.y) * from.s) / Math.max(w, 1);
+    const duration = ms ?? clamp(420 + zoomSteps * 110 + travel * 260, 420, 1150);
     const start = performance.now();
-    const ms = 620;
 
     const step = (now) => {
-      const t = Math.min(1, (now - start) / ms);
+      const t = Math.min(1, (now - start) / duration);
       const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-      this.cam = {
-        s: from.s + (target.s - from.s) * e,
-        tx: from.tx + (target.tx - from.tx) * e,
-        ty: from.ty + (target.ty - from.ty) * e,
-      };
-      this.apply(true);
-      if (t < 1) this.frame = requestAnimationFrame(step);
+      const s = from.s * Math.pow(to.s / from.s, e);
+      const cx = c0.x + (c1.x - c0.x) * e;
+      const cy = c0.y + (c1.y - c0.y) * e;
+      this.cam = { s, tx: w / 2 - cx * s, ty: h / 2 - cy * s };
+      if (t < 1) {
+        this.apply(true);
+        this.frame = requestAnimationFrame(step);
+      } else {
+        this.frame = null;
+        this.cam = to;
+        this.apply();
+      }
     };
     this.frame = requestAnimationFrame(step);
+  }
+
+  /** Kept for older callers. */
+  animateTo(target) {
+    this.flyTo(target);
+  }
+
+  cancelFlight() {
+    if (this.frame) cancelAnimationFrame(this.frame);
+    this.frame = null;
   }
 
   /* ------------------------------------------------------------------ draw */
@@ -547,12 +578,13 @@ export class MissionMap {
     this.home = home;
 
     if (first) this.cam = { ...home };
-    this.apply(true);
+    this.apply();
   }
 
-  apply() {
+  /** Draw the camera. During a flight the frame is drawn unclamped. */
+  apply(animating = false) {
+    if (!animating) this.cam = this.clampCam(this.cam);
     this.rel = this.cam.s / this.fit;
-    this.clampPan();
     this.group.setAttribute(
       "transform",
       `translate(${this.cam.tx} ${this.cam.ty}) scale(${this.cam.s})`,
@@ -571,27 +603,54 @@ export class MissionMap {
   /* ------------------------------------------------------------------ pins */
 
   setData(categories) {
+    // Remember progress so a pack that just gained a completed mission can
+    // animate its colour from the old share to the new one.
+    const before = new Map(this.packs.map((p) => [p.key, p.progress]));
+    const doneBefore = new Set(
+      this.packs.flatMap((p) =>
+        p.missionEls.filter((m) => m.mission.done).map((m) => m.mission.id),
+      ),
+    );
+
     this.packs = [];
     this.activePack = null;
     this.pinLayer.innerHTML = "";
     this.labelLayer.innerHTML = "";
+    this.spokes.innerHTML = "";
     this.buildSeaLabels();
 
     for (const cat of categories) {
       if (!cat.map) continue;
-      const pack = { ...cat.map, label: cat.label, missions: cat.missions };
+      const total = cat.missions.length;
+      const done = cat.missions.filter((m) => m.done).length;
+      const pack = {
+        ...cat.map,
+        key: cat.id || cat.label,
+        label: cat.label,
+        missions: cat.missions,
+        progress: total ? done / total : 0,
+      };
       const el = document.createElement("div");
       el.className = "pin pack";
       el.dataset.pack = String(this.packs.length);
+      el.setAttribute("role", "button");
+      el.setAttribute("aria-label", `${cat.label}, ${done}/${total}`);
       el.innerHTML = `
         <span class="pinbody">
           <span class="hit"></span>
           <span class="ring"></span>
           <span class="dot"></span>
-          <span class="plabel"><b>${escapeHtml(cat.label)}</b><i>${String(
-            cat.missions.length,
-          ).padStart(2, "0")}</i></span>
+          <span class="plabel"><b>${escapeHtml(cat.label)}</b><i>${done}/${total}</i></span>
         </span>`;
+      const from = before.has(pack.key) ? before.get(pack.key) : pack.progress;
+      el.style.setProperty("--prog", String(from));
+      if (from !== pack.progress) {
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() =>
+            el.style.setProperty("--prog", String(pack.progress)),
+          ),
+        );
+      }
       this.pinLayer.appendChild(el);
       pack.el = el;
       el.addEventListener("click", (e) => {
@@ -601,14 +660,22 @@ export class MissionMap {
       });
 
       pack.missionEls = [];
-      cat.missions.forEach((mission, i) => {
+      cat.missions.forEach((mission) => {
         if (!mission.map) return;
+        const spoke = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        spoke.setAttribute("class", "spoke");
+        this.spokes.appendChild(spoke);
+
         const mp = document.createElement("button");
         mp.type = "button";
         mp.className = "pin mnode";
-        mp.style.setProperty("--i", String(i));
         mp.classList.toggle("done", Boolean(mission.done));
+        mp.classList.toggle(
+          "just-done",
+          Boolean(mission.done) && !doneBefore.has(mission.id) && doneBefore.size > 0,
+        );
         mp.setAttribute("aria-label", mission.title);
+        mp.tabIndex = -1;
         mp.innerHTML = `
           <span class="pinbody">
             <span class="hit"></span>
@@ -625,7 +692,6 @@ export class MissionMap {
         // absolutely positioned block content inside a button as an empty box.
         const label = document.createElement("div");
         label.className = "maplabel";
-        label.style.setProperty("--i", String(i));
         label.innerHTML = this.labelHtml(mission);
         label.addEventListener("click", (e) => {
           e.stopPropagation();
@@ -638,6 +704,7 @@ export class MissionMap {
           mission,
           el: mp,
           labelEl: label,
+          spoke,
           lat: mission.map.lat,
           lng: mission.map.lng,
         });
@@ -722,10 +789,16 @@ export class MissionMap {
 
     const rel = this.rel;
     const open = rel >= PACK_OPEN;
-    const showMissions = rel >= MISSIONS;
+    // 0 at EXPAND_START, 1 at EXPAND_END, on a log scale so the spread tracks
+    // the zoom evenly in both directions.
+    const k = clamp(
+      Math.log(rel / EXPAND_START) / Math.log(EXPAND_END / EXPAND_START),
+      0,
+      1,
+    );
 
     this.stage.classList.toggle("is-open", open);
-    this.stage.classList.toggle("is-missions", showMissions);
+    this.stage.classList.toggle("is-missions", k >= 1);
     this.stage.classList.toggle("is-region", rel >= 2.2);
     this.stage.classList.toggle("is-city", rel >= 5);
     this.back?.classList.toggle("on", rel > 1.05);
@@ -742,60 +815,77 @@ export class MissionMap {
       label.el.style.transform = `translate3d(${p.x}px, ${p.y}px, 0)`;
     }
 
-    // One pack leads the view: the active one, or (before any tap) the one
-    // closest to the centre of the screen.
-    if (!this.activePack && this.packs.length) {
+    // The lead pack names the view: the one tapped, else the one nearest the centre.
+    let lead = this.activePack;
+    if (!lead) {
       let best = Infinity;
       for (const p of this.packs) {
         const s = this.screenOf(p.lat, p.lng);
         const d = Math.hypot(s.x - this.size.w / 2, s.y - this.size.h / 2);
         if (d < best) {
           best = d;
-          this.activePack = p;
+          lead = p;
         }
       }
     }
-    const lead = this.activePack || this.packs[0];
     const multi = this.packs.length > 1;
 
     for (const pack of this.packs) {
-      const p = this.screenOf(pack.lat, pack.lng);
-      pack.el.style.transform = `translate3d(${p.x}px, ${p.y}px, 0)`;
+      const P = this.screenOf(pack.lat, pack.lng);
+      pack.el.style.transform = `translate3d(${P.x}px, ${P.y}px, 0)`;
       const isLead = pack === lead;
+      // The pack mark gives way as its missions spread out of it.
+      pack.el.style.setProperty("--ps", String(1 - 0.55 * k));
+      pack.el.style.setProperty("--po", String(1 - 0.9 * k));
       pack.el.classList.toggle("open", open && isLead);
-      // Two chips this close would overlap, so at country zoom only the lead
-      // pack wears one; zooming in separates them enough for both. A chip is
-      // also dropped when its point sits under the fixed corner chrome.
       const clearOfChrome =
-        p.x > 30 && p.x < this.size.w - 12 && p.y > 150 && p.y < this.size.h - 12;
-      pack.el.classList.toggle("chip", clearOfChrome && (isLead || !multi || rel >= 2.6));
+        P.x > 30 && P.x < this.size.w - 12 && P.y > 150 && P.y < this.size.h - 12;
+      pack.el.classList.toggle(
+        "chip",
+        k < 0.35 && clearOfChrome && (isLead || !multi || rel >= 2.6),
+      );
+      pack.el.classList.toggle("live", k < 0.6);
 
-      // Labels depend on how far apart the points actually are on screen, not
-      // on a zoom ratio: that way they still appear in landscape, where the
-      // same zoom covers a different area.
       const spots = pack.missionEls.map((m) => this.screenOf(m.lat, m.lng));
+      const n = pack.missionEls.length;
+      const stagger = n > 1 ? 0.12 : 0;
 
       pack.missionEls.forEach((m, i) => {
-        const s = spots[i];
-        m.el.style.transform = `translate3d(${s.x}px, ${s.y}px, 0)`;
-        const visible = showMissions && isLead;
-        m.el.classList.toggle("open", visible);
+        const S = spots[i];
+        // Each mission leaves the pack a beat after the one before it.
+        const ki = clamp((k - i * stagger) / Math.max(0.01, 1 - (n - 1) * stagger), 0, 1);
+        const move = easeOutBack(ki);
+        const x = P.x + (S.x - P.x) * move;
+        const y = P.y + (S.y - P.y) * move;
+        m.el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+        m.el.style.setProperty("--s", String(0.35 + 0.65 * easeOut(ki)));
+        m.el.style.setProperty("--o", String(clamp(ki * 4, 0, 1)));
+        const live = ki > 0.6;
+        m.el.classList.toggle("live", live);
+        m.el.tabIndex = live ? 0 : -1;
+
+        m.spoke.setAttribute("x1", P.x.toFixed(1));
+        m.spoke.setAttribute("y1", P.y.toFixed(1));
+        m.spoke.setAttribute("x2", x.toFixed(1));
+        m.spoke.setAttribute("y2", y.toFixed(1));
+        // The line is the motion trail: strong while the mission travels,
+        // faint once it has arrived.
+        m.spoke.style.opacity =
+          ki <= 0 ? "0" : String(0.18 + 0.5 * (1 - ki) * Math.min(1, ki * 6));
 
         let nearest = Infinity;
         spots.forEach((other, j) => {
           if (j !== i)
-            nearest = Math.min(nearest, Math.hypot(other.x - s.x, other.y - s.y));
+            nearest = Math.min(nearest, Math.hypot(other.x - S.x, other.y - S.y));
         });
-        const roomy = spots.length === 1 || nearest >= 74;
-
-        if (m.labelEl) {
-          m.labelEl.style.transform = `translate3d(${s.x}px, ${s.y}px, 0)`;
-          m.labelEl.classList.toggle("show", visible && roomy);
-          // Keep the label inside the viewport when the point sits near an edge.
-          const margin = 118;
-          m.labelEl.classList.toggle("align-l", s.x < margin);
-          m.labelEl.classList.toggle("align-r", s.x > this.size.w - margin);
-        }
+        const roomy = n === 1 || nearest >= 74;
+        const lo = roomy ? clamp((ki - 0.78) / 0.22, 0, 1) : 0;
+        m.labelEl.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+        m.labelEl.style.setProperty("--lo", String(lo));
+        m.labelEl.classList.toggle("show", lo > 0.05);
+        const margin = 118;
+        m.labelEl.classList.toggle("align-l", S.x < margin);
+        m.labelEl.classList.toggle("align-r", S.x > this.size.w - margin);
       });
     }
 
@@ -813,17 +903,15 @@ export class MissionMap {
         this.coords.textContent = "";
       }
     }
-    if (this.badgeTop) {
-      this.badgeTop.textContent = open && lead ? lead.label : "";
-    }
+    if (this.badgeTop) this.badgeTop.textContent = open && lead ? lead.label : "";
     if (this.hint) {
       this.hint.textContent = t(
-        showMissions ? "map.hint.missions" : open ? "map.hint.pack" : "map.hint.packs",
+        k >= 1 ? "map.hint.missions" : open ? "map.hint.pack" : "map.hint.packs",
       );
     }
   }
 
-  /** Frame a pack and every mission in it. */
+  /** Frame a pack and every mission in it; the zoom itself spreads the missions. */
   focusPack(pack) {
     if (!pack || !this.size.w) return;
     this.activePack = pack;
@@ -842,23 +930,17 @@ export class MissionMap {
     const spanX = Math.max(x1 - x0, MIN_SPAN);
     const spanY = Math.max(y1 - y0, MIN_SPAN);
 
-    // Padding scales with the viewport: a fixed 110 px would leave a landscape
-    // phone with almost no room and force a useless zoom level.
     const padX = Math.min(96, Math.max(44, this.size.w * 0.18));
     const padY = Math.min(110, Math.max(64, this.size.h * 0.16));
     const s = clamp(
       Math.min((this.size.w - padX * 2) / spanX, (this.size.h - padY * 2) / spanY),
-      this.fit * MISSIONS * 1.2,
+      this.fit * EXPAND_END * 1.15,
       this.fit * 160,
     );
 
     const cx = (x0 + x1) / 2;
     const cy = (y0 + y1) / 2;
-    this.animateTo({
-      s,
-      tx: this.size.w / 2 - cx * s,
-      ty: this.size.h / 2 - cy * s,
-    });
+    this.flyTo({ s, tx: this.size.w / 2 - cx * s, ty: this.size.h / 2 - cy * s });
   }
 
   /** Backwards-compatible alias used by the app and older scripts. */
@@ -868,9 +950,17 @@ export class MissionMap {
 
   /** Back out to the country view. */
   resetView() {
-    if (this.home) this.animateTo(this.home);
+    this.activePack = null;
+    if (this.home) this.flyTo(this.home);
   }
 }
+
+const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+/** A small overshoot, so a mission lands like a pin pressed into the map. */
+const easeOutBack = (t) => {
+  const c = 1.4;
+  return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2);
+};
 
 function escapeHtml(value) {
   return String(value).replace(
