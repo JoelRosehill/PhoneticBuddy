@@ -44,6 +44,19 @@ export function modeInstructions(mode) {
   }
 }
 
+/** True when the link itself is poor, not just noisy around the stations. */
+function degraded(environment) {
+  const radio = environment.radio || {};
+  return Boolean(
+    environment.weather === "rain" ||
+    (environment.hazards || []).length ||
+    (radio.strength ?? 5) <= 2 ||
+    radio.stutter ||
+    radio.static ||
+    environment.soundscape?.radio?.fading,
+  );
+}
+
 function environmentLines(environment) {
   if (!environment) return [];
   const radio = environment.radio || {};
@@ -58,13 +71,30 @@ function environmentLines(environment) {
       `${radio.stutter ? ", stutter present" : ""}` +
       `${radio.static ? ", static present" : ""}`,
   ];
-  if (
-    environment.weather === "rain" ||
-    (environment.hazards || []).length ||
-    (radio.strength ?? 5) <= 2 ||
-    radio.stutter ||
-    radio.static
-  ) {
+  // What the two stations can hear, so the operator can react in role (for
+  // example by reporting contact). "Local" is the player's side of the net.
+  const scape = environment.soundscape;
+  if (scape) {
+    const named = (list) =>
+      list.map((s) => `${s.sound} (${s.distance || "steady"})`).join(", ");
+    const near = [...scape.ambience, ...scape.events].filter((s) => s.on === "local");
+    const far = [...scape.ambience, ...scape.events].filter((s) => s.on === "net");
+    if (near.length) lines.push(`AUDIBLE AT THE PLAYER'S POSITION: ${named(near)}`);
+    if (far.length) {
+      lines.push(
+        `AUDIBLE AT YOUR POSITION (the player hears it behind your voice): ${named(far)}`,
+      );
+    }
+    if (scape.radio.fading) lines.push("RADIO: the signal fades in and out");
+    if ((near.length || far.length) && !degraded(environment)) {
+      // Background sound on a clean link is scenery: it must not make the
+      // operator invent a garbled figure the player sent correctly.
+      lines.push(
+        "These sounds do not affect readability. Every transmission is received clearly; never ask for a repeat because of them.",
+      );
+    }
+  }
+  if (degraded(environment)) {
     lines.push(
       "The net is degraded. Let the conditions intrude on the traffic: ask for",
       "a repeat when a figure is lost, acknowledge a weak signal, and never",

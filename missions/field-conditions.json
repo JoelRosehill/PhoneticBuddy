@@ -186,13 +186,33 @@
   ],
 
   "environment": {
+    "preset": [
+      "weak-net",
+      "artillery-zone"
+    ],
     "weather": "rain",
-    "hazards": ["fire", "bombs"],
-    "radio": {
-      "strength": 2,
-      "stutter": true,
-      "static": true
-    }
+    "ambience": [
+      {
+        "sound": "rain",
+        "level": 0.8
+      },
+      {
+        "sound": "fire",
+        "level": 0.7
+      }
+    ],
+    "events": [
+      {
+        "sound": "mortar",
+        "rate": "occasional",
+        "distance": "mid"
+      },
+      {
+        "sound": "burst",
+        "rate": "rare",
+        "distance": "distant"
+      }
+    ]
   },
 
   "voicePresets": ["calm-male", "tense-female", "field-radio", "drill-instructor"],

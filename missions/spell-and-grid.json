@@ -146,12 +146,16 @@
   ],
 
   "environment": {
+    "preset": "forest-patrol",
     "weather": "clear",
-    "hazards": [],
+    "ambience": [
+      {
+        "sound": "wind",
+        "level": 0.3
+      }
+    ],
     "radio": {
-      "strength": 5,
-      "stutter": false,
-      "static": false
+      "strength": 5
     }
   },
 

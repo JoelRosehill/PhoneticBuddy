@@ -1,53 +1,35 @@
 /**
- * Radio environment effects: rain, fire, bombs, weak signal and analog stutter.
+ * The radio's sound world: the analog channel, the scene around the player
+ * and the scene heard through the radio, all synthesised with Web Audio.
  *
- * Self-contained. Owns its CSS layer and its own AudioContext, has no
- * dependencies, and stays completely silent for a clear, strong, hazard-free
- * environment (the starter mission pack).
- *
- * Usage:
+ * What plays is decided by public/soundscape.js; this module only renders a
+ * resolved soundscape. Nothing is loaded from the network.
  *
  *   import { createRadioEffects } from "./effects.js";
- *
- *   const fx = createRadioEffects({
- *     container: document.getElementById("viewRadio"),
- *     environment: mission.environment,       // optional
- *     voicePreset: "field-radio",             // optional
- *   });
- *
- *   fx.setEnvironment({
- *     weather: "rain",
- *     hazards: ["fire", "bombs"],
- *     radio: { strength: 0.55, stutter: true, static: true },
- *   });
- *
- *   await fx.playEffect("bombs");
- *   await fx.speakWithEffects("ROGER, OVER.");
- *   // Server TTS audio goes through the same radio chain:
+ *   const fx = createRadioEffects({ container: "#environment-effects" });
+ *   fx.setEnvironment(mission.environment);   // null stops everything
  *   await fx.speakWithEffects({ text: say, audio: dataUrl });
- *   fx.destroy();
+ *   await fx.preview(mission.environment, 9); // briefing "Play sample"
+ *   fx.setBackgroundVolume(0.6);
  *
- * Environment identifiers: clear, rain, fire, bombs, radio-strength, stutters.
+ * Buses:
+ *   local beds/events -> bg (background volume) -> master
+ *   net beds/events   -> netBg (background volume) -> netGate (open only while
+ *                        receiving) -> the speech chain, so they sound like
+ *                        they came through the radio
+ *   speech            -> band-pass, soft clip, strength, fading, stutter -> master
+ *   channel hiss      -> master
  */
 
-export const ENVIRONMENT_IDS = Object.freeze([
-  "clear",
-  "rain",
-  "fire",
-  "bombs",
-  "radio-strength",
-  "stutters",
-]);
+import { resolveSoundscape, isDefaultSoundscape } from "./soundscape.js";
 
 /**
- * Voice presets used by the operator picker. `voiceHints` are browser
- * SpeechSynthesis name fragments; the server tts module owns the Edge voices.
+ * Voice presets used by the browser SpeechSynthesis fallback. The server's
+ * tts module owns the Edge voices.
  */
 export const VOICE_PRESETS = Object.freeze({
   "calm-male": Object.freeze({
     id: "calm-male",
-    label: "Calm male",
-    description: "Slow, level delivery. Good for learning the procedure.",
     rate: 0.94,
     pitch: 0.92,
     volume: 1,
@@ -62,8 +44,6 @@ export const VOICE_PRESETS = Object.freeze({
   }),
   "tense-female": Object.freeze({
     id: "tense-female",
-    label: "Tense female",
-    description: "Faster and higher. Sounds like a busy net under pressure.",
     rate: 1.07,
     pitch: 1.12,
     volume: 1,
@@ -79,24 +59,13 @@ export const VOICE_PRESETS = Object.freeze({
   }),
   "field-radio": Object.freeze({
     id: "field-radio",
-    label: "Field radio",
-    description: "Clipped and flat. The default voice for line traffic.",
     rate: 1,
     pitch: 0.95,
     volume: 1,
-    voiceHints: [
-      "Microsoft Brian",
-      "Microsoft Steffan",
-      "Microsoft Guy",
-      "Daniel",
-      "David",
-      "male",
-    ],
+    voiceHints: ["Microsoft Eric", "Microsoft Guy", "Daniel", "David", "male"],
   }),
   "drill-instructor": Object.freeze({
     id: "drill-instructor",
-    label: "Drill instructor",
-    description: "Low, slow and loud. Every word lands like an order.",
     rate: 0.86,
     pitch: 0.78,
     volume: 1,
@@ -106,201 +75,22 @@ export const VOICE_PRESETS = Object.freeze({
 
 export const VOICE_PRESET_IDS = Object.freeze(Object.keys(VOICE_PRESETS));
 
-const PRESET_ALIASES = {
-  calm: "calm-male",
-  "calm-male": "calm-male",
-  "calm male": "calm-male",
-  tense: "tense-female",
-  "tense-female": "tense-female",
-  "tense female": "tense-female",
-  female: "tense-female",
-  field: "field-radio",
-  "field-radio": "field-radio",
-  "field radio": "field-radio",
-  radio: "field-radio",
-  drill: "drill-instructor",
-  instructor: "drill-instructor",
-  "drill-instructor": "drill-instructor",
-  "drill instructor": "drill-instructor",
-};
-
-const EFFECT_ALIASES = {
-  rain: "rain",
-  rainy: "rain",
-  rainfall: "rain",
-  storm: "rain",
-  fire: "fire",
-  flames: "fire",
-  burning: "fire",
-  bombs: "bombs",
-  bomb: "bombs",
-  explosion: "bombs",
-  explosions: "bombs",
-  artillery: "bombs",
-  "radio-strength": "radio-strength",
-  radio: "radio-strength",
-  signal: "radio-strength",
-  static: "radio-strength",
-  weak: "radio-strength",
-  stutters: "stutters",
-  stutter: "stutters",
-  glitch: "stutters",
-  clear: "clear",
-  quiet: "clear",
-  silence: "clear",
-};
-
-/** Fold any spelling of an effect name to one of ENVIRONMENT_IDS. */
-export function effectId(name) {
-  if (!name) return null;
-  const key = String(name)
-    .trim()
-    .toLowerCase()
-    .replace(/[_\s]+/g, "-");
-  if (ENVIRONMENT_IDS.includes(key)) return key;
-  return EFFECT_ALIASES[key] || null;
-}
-
-/** Fold any spelling of a preset name to one of VOICE_PRESET_IDS. */
 export function normalizeVoicePreset(value) {
   if (!value) return null;
-  const key = String(value)
+  const k = String(value)
     .trim()
     .toLowerCase()
     .replace(/[_\s]+/g, "-");
-  if (VOICE_PRESETS[key]) return key;
-  return PRESET_ALIASES[key] || null;
+  return VOICE_PRESETS[k] ? k : null;
 }
 
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-const clamp01 = (value) => {
-  const n = Number(value);
-  return Number.isFinite(n) ? clamp(n, 0, 1) : 0;
-};
-
-/**
- * Missions store radio strength on the 1-5 scale (5 is a clean link). Older
- * callers pass 0..1. Accept both and return 0..1 for the audio graph.
- */
-function normalizeStrength(value) {
-  const n = Number(value);
-  if (!Number.isFinite(n)) return 1;
-  if (n <= 1) return clamp01(n);
-  return clamp01((n - 1) / 4);
-}
-
-/**
- * Canonical environment shape:
- *   { weather: "clear" | "rain",
- *     hazards: ("fire" | "bombs")[],
- *     radio: { strength: 0..1, stutter: boolean, static: boolean } }
- *
- * Also accepts the builder shorthand { effects: ["rain", "fire"] } and the
- * legacy flat form { rain: true, fire: true, strength: 0.5 }.
- */
-export function normalizeEnvironment(environment) {
-  const raw =
-    environment == null
-      ? {}
-      : typeof environment === "string" || Array.isArray(environment)
-        ? { effects: environment }
-        : environment;
-
-  const effects = new Set();
-  const addEffects = (value) => {
-    if (!value) return;
-    if (Array.isArray(value)) {
-      for (const item of value) addEffects(item);
-      return;
-    }
-    if (typeof value === "object") {
-      for (const [key, on] of Object.entries(value)) if (on) addEffects(key);
-      return;
-    }
-    for (const part of String(value)
-      .toLowerCase()
-      .split(/[,\s]+/)) {
-      const id = effectId(part);
-      if (id) effects.add(id);
-    }
-  };
-  addEffects(raw.effects);
-  addEffects(raw.ambience);
-
-  let weather = "clear";
-  const weatherWord = String(raw.weather ?? raw.conditions ?? "").toLowerCase();
-  if (
-    raw.rain === true ||
-    effects.has("rain") ||
-    ["rain", "rainy", "raining", "storm", "stormy", "downpour", "showers"].includes(
-      weatherWord,
-    )
-  ) {
-    weather = "rain";
-  }
-
-  const hazards = new Set();
-  const addHazard = (value) => {
-    if (!value) return;
-    if (Array.isArray(value)) return value.forEach(addHazard);
-    const id = effectId(value);
-    if (id === "fire" || id === "bombs") hazards.add(id);
-  };
-  addHazard(raw.hazards ?? raw.hazard);
-  if (raw.fire === true) addHazard("fire");
-  if (raw.bombs === true) addHazard("bombs");
-  if (effects.has("fire")) hazards.add("fire");
-  if (effects.has("bombs")) hazards.add("bombs");
-
-  const radioRaw = raw.radio;
-  let strength = 1;
-  let stutter = false;
-  let staticNoise = false;
-
-  if (typeof radioRaw === "number") {
-    strength = radioRaw;
-  } else if (radioRaw && typeof radioRaw === "object") {
-    strength = radioRaw.strength ?? radioRaw.signal ?? 1;
-    stutter = Boolean(radioRaw.stutter ?? radioRaw.stutters);
-    staticNoise = Boolean(radioRaw.static ?? radioRaw.staticNoise ?? radioRaw.noise);
-  }
-
-  if (raw.strength !== undefined) strength = raw.strength;
-  if (raw.signal !== undefined) strength = raw.signal;
-  strength = normalizeStrength(strength);
-
-  stutter = Boolean(stutter || raw.stutter === true || effects.has("stutters"));
-  staticNoise = Boolean(
-    staticNoise || raw.static === true || effects.has("radio-strength"),
-  );
-
-  // A bare "radio-strength" cue means a weak net, not just a static overlay.
-  if (effects.has("radio-strength") && strength > 0.8) strength = 0.45;
-
-  return {
-    weather,
-    hazards: [...hazards],
-    radio: {
-      strength: Number(strength.toFixed(3)),
-      stutter,
-      static: staticNoise,
-    },
-  };
-}
-
-/** True for the starter case: clear sky, no hazards, full-strength clean net. */
-export function isSilentEnvironment(environment) {
-  const env = normalizeEnvironment(environment);
-  return (
-    env.weather === "clear" &&
-    env.hazards.length === 0 &&
-    env.radio.strength >= 0.999 &&
-    !env.radio.stutter &&
-    !env.radio.static
-  );
-}
+/** Kept for callers of the old API: any environment -> resolved soundscape. */
+export const normalizeEnvironment = resolveSoundscape;
 
 /* ------------------------------------------------------------------ utils */
+
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const rand = (a, b) => a + Math.random() * (b - a);
 
 function hashString(value) {
   let h = 2166136261;
@@ -345,45 +135,47 @@ function makeNoiseBuffer(ctx, seconds, brown = false) {
 
 function makeSoftClipCurve(size = 1024) {
   const curve = new Float32Array(size);
-  for (let i = 0; i < size; i++) {
-    const x = (i * 2) / size - 1;
-    curve[i] = Math.tanh(x * 2.1);
-  }
+  for (let i = 0; i < size; i++) curve[i] = Math.tanh(((i * 2) / size - 1) * 2.1);
   return curve;
 }
+
+/* How far away a sound is: quieter, duller, with more echo. */
+const DISTANCE = {
+  near: { gain: 1, cutoff: 9000, echo: 0.12 },
+  mid: { gain: 0.55, cutoff: 3200, echo: 0.28 },
+  distant: { gain: 0.28, cutoff: 1100, echo: 0.42 },
+};
+
+/* Chance that a net event lands inside one received transmission. */
+const NET_CHANCE = (every) => clamp(9 / ((every[0] + every[1]) / 2), 0.12, 0.85);
 
 const CSS = `
 .pbr-fx{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:30;display:none;border-radius:inherit;contain:layout paint}
 .pbr-fx[data-state="on"]{display:block}
 .pbr-fx.pbr-fx-fixed{position:fixed}
-.pbr-rain,.pbr-fire,.pbr-flash{position:absolute;inset:0;opacity:0;transition:opacity .8s ease}
+.pbr-rain,.pbr-fire,.pbr-flash,.pbr-bolt{position:absolute;inset:0;opacity:0;transition:opacity .8s ease}
 .pbr-fx.pbr-rain-on .pbr-rain{opacity:1}
-.pbr-rain i{position:absolute;top:-30%;width:1px;height:16%;border-radius:1px;background:linear-gradient(180deg,transparent 0%,rgba(190,220,255,.55) 45%,rgba(190,220,255,.15) 100%);animation:pbr-rain-fall linear infinite;will-change:transform}
+.pbr-rain i{position:absolute;top:-30%;width:1px;height:16%;border-radius:1px;background:linear-gradient(180deg,transparent 0%,rgba(120,150,185,.55) 45%,rgba(120,150,185,.15) 100%);animation:pbr-rain-fall linear infinite;will-change:transform}
 @keyframes pbr-rain-fall{from{transform:translate3d(0,-40%,0)}to{transform:translate3d(-18px,780%,0)}}
-.pbr-fire{background:radial-gradient(120% 72% at 50% 116%,rgba(255,112,24,.36),rgba(255,58,0,.12) 46%,transparent 72%)}
+.pbr-fire{background:radial-gradient(120% 72% at 50% 116%,rgba(255,112,24,.3),rgba(255,58,0,.1) 46%,transparent 72%)}
 .pbr-fx.pbr-fire-on .pbr-fire{opacity:1;animation:pbr-fire-flicker 2.6s ease-in-out infinite alternate}
-@keyframes pbr-fire-flicker{from{opacity:.34}to{opacity:.78}}
-.pbr-flash{background:radial-gradient(circle at 50% 54%,rgba(255,247,214,.55),rgba(255,152,44,.18) 44%,transparent 72%)}
+@keyframes pbr-fire-flicker{from{opacity:.3}to{opacity:.7}}
+.pbr-flash{background:radial-gradient(circle at 50% 54%,rgba(255,247,214,.5),rgba(255,152,44,.16) 44%,transparent 72%)}
 .pbr-flash.pbr-boom{animation:pbr-boom-flash .95s ease-out}
-@keyframes pbr-boom-flash{0%{opacity:0}7%{opacity:.92}18%{opacity:.22}34%{opacity:.62}60%{opacity:.12}100%{opacity:0}}
+@keyframes pbr-boom-flash{0%{opacity:0}7%{opacity:.85}18%{opacity:.2}34%{opacity:.55}60%{opacity:.1}100%{opacity:0}}
+.pbr-bolt{background:rgba(235,240,255,.55)}
+.pbr-bolt.pbr-strike{animation:pbr-strike .7s steps(1)}
+@keyframes pbr-strike{0%{opacity:.9}8%{opacity:0}16%{opacity:.6}24%{opacity:0}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){
   .pbr-rain i{animation:none;opacity:.16}
-  .pbr-fx.pbr-fire-on .pbr-fire{animation:none;opacity:.48}
-  .pbr-flash.pbr-boom{animation:none;opacity:.35;transition:opacity .4s ease}
+  .pbr-fx.pbr-fire-on .pbr-fire{animation:none;opacity:.45}
+  .pbr-flash.pbr-boom,.pbr-bolt.pbr-strike{animation:none;opacity:0}
 }
 `;
-
 const STYLE_ID = "pbr-effects-style";
 
 /* ------------------------------------------------------------------ factory */
 
-/**
- * @param {object} [options]
- * @param {Element|string|null} [options.container] Element the CSS weather
- *        layer is clipped to. Audio works without it.
- * @param {object} [options.environment] Canonical environment (see above).
- * @param {string} [options.voicePreset] One of VOICE_PRESET_IDS.
- */
 export function createRadioEffects({
   container = null,
   environment = null,
@@ -393,25 +185,21 @@ export function createRadioEffects({
   const host = resolveHost(container);
 
   let preset = normalizeVoicePreset(voicePreset) || "calm-male";
-  let env = normalizeEnvironment(environment);
+  let scape = null; // null: the effects are off (no mission running)
   let destroyed = false;
   let audio = null;
   let overlay = null;
   let cachedVoices = [];
-  let voicesListener = null;
   let activeSource = null;
   let speechTimer = null;
-  const timers = new Map();
+  let bgVolume = readVolume();
+  const timers = new Set();
 
   if (isBrowser && window.speechSynthesis) {
     refreshVoices();
-    voicesListener = refreshVoices;
-    try {
-      window.speechSynthesis.addEventListener?.("voiceschanged", voicesListener);
-    } catch {
-      /* older browsers expose only onvoiceschanged */
-    }
+    window.speechSynthesis.addEventListener?.("voiceschanged", refreshVoices);
   }
+  if (isBrowser) document.addEventListener("visibilitychange", onVisibility);
 
   /* -------------------------------------------------------------- timers */
 
@@ -422,36 +210,42 @@ export function createRadioEffects({
         if (!destroyed) {
           try {
             fn();
-          } catch {
-            /* an effect callback must never break the call site */
+          } catch (err) {
+            // An effect must never break the call site, but it must not fail silently.
+            console.warn("[effects]", err);
           }
         }
       },
       Math.max(0, ms),
     );
-    timers.set(id, null);
+    timers.add(id);
     return id;
   }
 
   function wait(ms) {
-    return new Promise((resolve) => {
-      const id = setTimeout(
-        () => {
-          timers.delete(id);
-          resolve(!destroyed);
-        },
-        Math.max(0, ms),
-      );
-      timers.set(id, resolve);
-    });
+    return new Promise((resolve) => later(() => resolve(true), ms));
   }
 
   function clearTimers() {
-    for (const [id, resolve] of timers) {
-      clearTimeout(id);
-      if (typeof resolve === "function") resolve(false);
-    }
+    for (const id of timers) clearTimeout(id);
     timers.clear();
+  }
+
+  function readVolume() {
+    try {
+      const v = Number(localStorage.getItem("pb-bg"));
+      return Number.isFinite(v) && localStorage.getItem("pb-bg") !== null
+        ? clamp(v, 0, 1)
+        : 0.8;
+    } catch {
+      return 0.8;
+    }
+  }
+
+  function onVisibility() {
+    if (!audio) return;
+    if (document.hidden) audio.ctx.suspend?.().catch(() => {});
+    else if (scape) audio.ctx.resume?.().catch(() => {});
   }
 
   /* -------------------------------------------------------------- voices */
@@ -466,21 +260,16 @@ export function createRadioEffects({
 
   function pickBrowserVoice(presetId) {
     const cfg = VOICE_PRESETS[presetId] || VOICE_PRESETS["field-radio"];
-    let list = cachedVoices;
-    try {
-      if (!list.length) list = window.speechSynthesis?.getVoices?.() || [];
-    } catch {
-      list = [];
-    }
+    const list = cachedVoices.length
+      ? cachedVoices
+      : window.speechSynthesis?.getVoices?.() || [];
     if (!list.length) return null;
-
     const english = list.filter((v) =>
       String(v.lang || "")
         .toLowerCase()
         .startsWith("en"),
     );
     const pool = english.length ? english : list;
-
     for (const hint of cfg.voiceHints) {
       const needle = hint.toLowerCase();
       const found = pool.find((voice) => {
@@ -506,76 +295,52 @@ export function createRadioEffects({
     }
   }
 
-  function ensureStyle() {
-    if (document.getElementById(STYLE_ID)) return;
-    const style = document.createElement("style");
-    style.id = STYLE_ID;
-    style.textContent = CSS;
-    (document.head || document.documentElement).appendChild(style);
-  }
-
   function ensureOverlay() {
     if (!host || !isBrowser) return null;
     if (overlay) return overlay;
-    ensureStyle();
-
+    if (!document.getElementById(STYLE_ID)) {
+      const style = document.createElement("style");
+      style.id = STYLE_ID;
+      style.textContent = CSS;
+      (document.head || document.documentElement).appendChild(style);
+    }
     const el = document.createElement("div");
     el.className = "pbr-fx";
     el.dataset.state = "idle";
     el.setAttribute("aria-hidden", "true");
-
     const rain = document.createElement("div");
     rain.className = "pbr-rain";
     for (let i = 0; i < 26; i++) {
       const drop = document.createElement("i");
-      const rnd = Math.random();
-      drop.style.left = `${(rnd * 100).toFixed(2)}%`;
-      drop.style.height = `${(11 + rnd * 12).toFixed(2)}%`;
-      drop.style.opacity = `${(0.14 + rnd * 0.3).toFixed(2)}`;
-      drop.style.animationDuration = `${(0.7 + rnd * 0.7).toFixed(2)}s`;
-      drop.style.animationDelay = `${(-rnd * 2).toFixed(2)}s`;
+      const r = Math.random();
+      drop.style.left = `${(r * 100).toFixed(2)}%`;
+      drop.style.height = `${(11 + r * 12).toFixed(2)}%`;
+      drop.style.opacity = `${(0.14 + r * 0.3).toFixed(2)}`;
+      drop.style.animationDuration = `${(0.7 + r * 0.7).toFixed(2)}s`;
+      drop.style.animationDelay = `${(-r * 2).toFixed(2)}s`;
       rain.appendChild(drop);
     }
-
     const fire = document.createElement("div");
     fire.className = "pbr-fire";
-
     const flash = document.createElement("div");
     flash.className = "pbr-flash";
-
-    el.append(rain, fire, flash);
-
-    let positionPatched = false;
-    let previousPosition = "";
-    const isBody = host === document.body;
-    if (isBody) {
-      el.classList.add("pbr-fx-fixed");
-    } else {
-      try {
-        if (getComputedStyle(host).position === "static") {
-          previousPosition = host.style.position;
-          host.style.position = "relative";
-          positionPatched = true;
-        }
-      } catch {
-        /* host may be detached */
-      }
-    }
-
+    const bolt = document.createElement("div");
+    bolt.className = "pbr-bolt";
+    el.append(rain, fire, flash, bolt);
     host.appendChild(el);
-    overlay = { el, rain, fire, flash, host, positionPatched, previousPosition };
+    overlay = { el, rain, fire, flash, bolt };
     return overlay;
   }
 
   function renderOverlay() {
-    const rainOn = env.weather === "rain";
-    const fireOn = env.hazards.includes("fire");
-
+    const rainOn = Boolean(
+      scape?.ambience.some((b) => b.sound === "rain" || b.sound === "heavy-rain"),
+    );
+    const fireOn = Boolean(scape?.ambience.some((b) => b.sound === "fire"));
     if (!rainOn && !fireOn) {
       if (overlay) overlay.el.dataset.state = "idle";
       return;
     }
-
     const o = ensureOverlay();
     if (!o) return;
     o.el.dataset.state = "on";
@@ -583,35 +348,32 @@ export function createRadioEffects({
     o.el.classList.toggle("pbr-fire-on", fireOn);
   }
 
-  function flashBoom() {
+  function pulse(kind) {
     const o = ensureOverlay();
     if (!o) return;
+    const node = kind === "bolt" ? o.bolt : o.flash;
+    const cls = kind === "bolt" ? "pbr-strike" : "pbr-boom";
     o.el.dataset.state = "on";
-    o.flash.classList.remove("pbr-boom");
-    // Force a reflow so the animation restarts on a second bomb.
-    void o.flash.offsetWidth;
-    o.flash.classList.add("pbr-boom");
+    node.classList.remove(cls);
+    void node.offsetWidth;
+    node.classList.add(cls);
     later(() => {
-      if (!overlay) return;
-      overlay.flash.classList.remove("pbr-boom");
-      if (env.weather !== "rain" && !env.hazards.includes("fire")) {
-        overlay.el.dataset.state = "idle";
-      }
+      node.classList.remove(cls);
+      renderOverlay();
     }, 1000);
   }
 
-  /* -------------------------------------------------------------- audio */
+  /* -------------------------------------------------------------- audio graph */
 
   function ensureAudio() {
     if (!isBrowser || destroyed) return null;
     if (audio) {
-      if (audio.ctx.state === "suspended") audio.ctx.resume().catch(() => {});
+      if (audio.ctx.state === "suspended" && !document.hidden)
+        audio.ctx.resume().catch(() => {});
       return audio;
     }
-
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return null;
-
     let ctx;
     try {
       ctx = new AudioCtx();
@@ -627,60 +389,12 @@ export function createRadioEffects({
     const noise = makeNoiseBuffer(ctx, 2, false);
     const brown = makeNoiseBuffer(ctx, 2, true);
 
-    /* Ambient rain. */
-    const rainSrc = ctx.createBufferSource();
-    rainSrc.buffer = noise;
-    rainSrc.loop = true;
-    const rainHp = ctx.createBiquadFilter();
-    rainHp.type = "highpass";
-    rainHp.frequency.value = 700;
-    rainHp.Q.value = 0.5;
-    const rainLp = ctx.createBiquadFilter();
-    rainLp.type = "lowpass";
-    rainLp.frequency.value = 7200;
-    rainLp.Q.value = 0.4;
-    const rainGain = ctx.createGain();
-    rainGain.gain.value = 0;
-    rainSrc.connect(rainHp).connect(rainLp).connect(rainGain).connect(master);
+    const bg = ctx.createGain();
+    bg.gain.value = bgVolume;
+    bg.connect(master);
 
-    /* Ambient fire bed. */
-    const fireSrc = ctx.createBufferSource();
-    fireSrc.buffer = brown;
-    fireSrc.loop = true;
-    const fireHp = ctx.createBiquadFilter();
-    fireHp.type = "highpass";
-    fireHp.frequency.value = 55;
-    const fireLp = ctx.createBiquadFilter();
-    fireLp.type = "lowpass";
-    fireLp.frequency.value = 480;
-    const fireGain = ctx.createGain();
-    fireGain.gain.value = 0;
-    fireSrc.connect(fireHp).connect(fireLp).connect(fireGain).connect(master);
-
-    /* Idle static from an explicitly noisy net. */
-    const staticSrc = ctx.createBufferSource();
-    staticSrc.buffer = noise;
-    staticSrc.loop = true;
-    const staticBp = ctx.createBiquadFilter();
-    staticBp.type = "bandpass";
-    staticBp.frequency.value = 1350;
-    staticBp.Q.value = 0.6;
-    const staticGain = ctx.createGain();
-    staticGain.gain.value = 0;
-    staticSrc.connect(staticBp).connect(staticGain).connect(master);
-
-    /* Static that is only present while a transmission is being received. */
-    const rxBp = ctx.createBiquadFilter();
-    rxBp.type = "bandpass";
-    rxBp.frequency.value = 1550;
-    rxBp.Q.value = 0.55;
-    const rxStaticGain = ctx.createGain();
-    rxStaticGain.gain.value = 0;
-    staticSrc.connect(rxBp).connect(rxStaticGain).connect(master);
-
-    /* The voice path: band-limited, soft-clipped, weak-signal gain, stutter gate. */
+    /* Speech chain. Net sounds join it after speechIn, so they share its sound. */
     const speechIn = ctx.createGain();
-    speechIn.gain.value = 1;
     const speechHp = ctx.createBiquadFilter();
     speechHp.type = "highpass";
     speechHp.frequency.value = 300;
@@ -693,250 +407,608 @@ export function createRadioEffects({
     shaper.curve = makeSoftClipCurve();
     shaper.oversample = "2x";
     const radioGain = ctx.createGain();
-    radioGain.gain.value = 1;
+    const fadeGain = ctx.createGain();
     const stutterGain = ctx.createGain();
-    stutterGain.gain.value = 1;
-
-    speechIn
-      .connect(speechHp)
+    speechIn.connect(speechHp);
+    speechHp
       .connect(speechLp)
       .connect(shaper)
       .connect(radioGain)
+      .connect(fadeGain)
       .connect(stutterGain)
       .connect(master);
 
-    rainSrc.start();
-    fireSrc.start();
-    staticSrc.start();
+    const netBg = ctx.createGain();
+    netBg.gain.value = bgVolume;
+    const netGate = ctx.createGain();
+    netGate.gain.value = 0;
+    netBg.connect(netGate).connect(speechHp);
+
+    /* Channel hiss: a quiet bed while idle, louder while receiving. */
+    const hissSrc = ctx.createBufferSource();
+    hissSrc.buffer = noise;
+    hissSrc.loop = true;
+    const hissBp = ctx.createBiquadFilter();
+    hissBp.type = "bandpass";
+    hissBp.frequency.value = 1400;
+    hissBp.Q.value = 0.6;
+    const idleHiss = ctx.createGain();
+    idleHiss.gain.value = 0;
+    const rxHiss = ctx.createGain();
+    rxHiss.gain.value = 0;
+    hissSrc.connect(hissBp);
+    hissBp.connect(idleHiss).connect(master);
+    hissBp.connect(rxHiss).connect(master);
+    hissSrc.start();
 
     audio = {
       ctx,
       master,
       noise,
       brown,
-      rainGain,
-      fireGain,
-      staticGain,
-      rxStaticGain,
+      bg,
+      netBg,
+      netGate,
       speechIn,
       speechHp,
       speechLp,
       radioGain,
+      fadeGain,
       stutterGain,
-      rainSrc,
-      fireSrc,
-      staticSrc,
-      crackleTimer: null,
-      bombTimer: null,
+      idleHiss,
+      rxHiss,
+      hissSrc,
+      beds: [],
+      loops: [],
     };
-
-    setAmbientLevels(audio);
-    startAmbientTimers(audio);
     return audio;
   }
 
-  function setTarget(param, value, now, seconds = 0.2) {
+  function setTarget(param, value, seconds = 0.3) {
+    if (!audio) return;
+    const now = audio.ctx.currentTime;
     try {
       param.cancelScheduledValues(now);
       param.setTargetAtTime(value, now, Math.max(0.01, seconds / 3));
     } catch {
-      /* parameter may be detached during teardown */
+      /* detached during teardown */
     }
   }
 
-  function setAmbientLevels(a) {
-    const now = a.ctx.currentTime;
-    const strength = env.radio.strength;
-    setTarget(a.rainGain.gain, env.weather === "rain" ? 0.12 : 0, now, 0.8);
-    setTarget(a.fireGain.gain, env.hazards.includes("fire") ? 0.09 : 0, now, 0.8);
-    setTarget(a.staticGain.gain, env.radio.static ? 0.035 : 0, now, 0.5);
-    setTarget(a.speechHp.frequency, 300 + (1 - strength) * 550, now, 0.4);
-    setTarget(a.speechLp.frequency, 2900 - (1 - strength) * 1400, now, 0.4);
-    setTarget(a.radioGain.gain, 0.62 + 0.38 * strength, now, 0.4);
+  const strength01 = () => ((scape?.radio.strength ?? 5) - 1) / 4;
+
+  function idleHissLevel() {
+    if (!scape) return 0;
+    const r = scape.radio;
+    const base = r.analog ? 0.004 : 0;
+    const stat = { none: 0, light: 0.012, heavy: 0.03 }[r.static];
+    return base + stat + (1 - strength01()) * 0.012;
   }
 
-  function startAmbientTimers(a) {
-    if (env.hazards.includes("fire") && !a.crackleTimer) a.crackleTimer = startCrackle(a);
-    if (env.hazards.includes("bombs") && !a.bombTimer) a.bombTimer = startBombs(a);
+  function rxHissLevel() {
+    if (!scape) return 0;
+    const r = scape.radio;
+    const base = r.analog ? 0.018 : 0;
+    const stat = { none: 0, light: 0.045, heavy: 0.1 }[r.static];
+    return Math.min(0.3, base + stat + (1 - strength01()) * 0.12);
   }
 
-  function stopAmbientTimers(a) {
+  function applyChannel() {
+    const a = audio;
     if (!a) return;
-    if (a.crackleTimer) {
-      clearInterval(a.crackleTimer);
-      a.crackleTimer = null;
-    }
-    if (a.bombTimer) {
-      clearTimeout(a.bombTimer);
-      a.bombTimer = null;
-    }
+    const s = strength01();
+    setTarget(a.speechHp.frequency, 300 + (1 - s) * 550, 0.4);
+    setTarget(a.speechLp.frequency, 2900 - (1 - s) * 1400, 0.4);
+    setTarget(a.radioGain.gain, 0.62 + 0.38 * s, 0.4);
+    setTarget(a.idleHiss.gain, idleHissLevel(), 0.6);
   }
 
-  function startCrackle(a) {
-    return setInterval(() => {
-      if (destroyed || !audio || document.hidden) return;
-      if (!env.hazards.includes("fire")) return;
-      if (Math.random() < 0.72) crackle(a, 0.35 + Math.random() * 0.65);
-    }, 170);
+  /* ---------------------------------------------------------------- beds */
+
+  function busFor(on) {
+    return on === "net" ? audio.netBg : audio.bg;
   }
 
-  function startBombs(a) {
-    const tick = () => {
-      if (destroyed || !audio) return;
-      if (!env.hazards.includes("bombs")) {
-        a.bombTimer = null;
-        return;
+  function loopSource(buffer) {
+    const src = audio.ctx.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+    src.loopStart = Math.random();
+    return src;
+  }
+
+  function filter(type, frequency, q = 0.7) {
+    const f = audio.ctx.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = frequency;
+    f.Q.value = q;
+    return f;
+  }
+
+  /** Each bed returns its output gain, its sources and an optional timer to stop. */
+  const BED_BUILDERS = {
+    rain(out, level) {
+      const src = loopSource(audio.noise);
+      src
+        .connect(filter("highpass", 700, 0.5))
+        .connect(filter("lowpass", 7200, 0.4))
+        .connect(out);
+      out.gain.value = 0.12 * level;
+      return [src];
+    },
+    "heavy-rain"(out, level) {
+      const hiss = loopSource(audio.noise);
+      hiss
+        .connect(filter("highpass", 400, 0.5))
+        .connect(filter("lowpass", 9000, 0.4))
+        .connect(out);
+      const roar = loopSource(audio.brown);
+      const roarGain = audio.ctx.createGain();
+      roarGain.gain.value = 0.5;
+      roar.connect(filter("lowpass", 260)).connect(roarGain).connect(out);
+      out.gain.value = 0.2 * level;
+      return [hiss, roar];
+    },
+    wind(out, level, bed) {
+      const src = loopSource(audio.brown);
+      const bp = filter("bandpass", 480, 0.8);
+      src.connect(bp).connect(out);
+      out.gain.value = 0.08 * level;
+      // Gusts: wander the level and the pitch of the wind every few seconds.
+      const gust = () => {
+        if (!audio || bed.stopped) return;
+        setTarget(out.gain, rand(0.04, 0.18) * level, rand(1.5, 3.5));
+        setTarget(bp.frequency, rand(280, 950), rand(2, 4));
+        bed.timer = later(gust, rand(2200, 5200));
+      };
+      gust();
+      return [src];
+    },
+    fire(out, level, bed) {
+      const src = loopSource(audio.brown);
+      src.connect(filter("highpass", 55)).connect(filter("lowpass", 480)).connect(out);
+      out.gain.value = 0.09 * level;
+      const crackle = () => {
+        if (!audio || bed.stopped) return;
+        if (Math.random() < 0.72) {
+          burst(
+            out,
+            audio.ctx.currentTime,
+            rand(0.02, 0.07),
+            rand(0.15, 0.45),
+            rand(900, 3100),
+            2.4,
+          );
+        }
+        bed.timer = later(crackle, 170);
+      };
+      crackle();
+      return [src];
+    },
+    engine(out, level) {
+      const ctx = audio.ctx;
+      const lp = filter("lowpass", 260, 0.9);
+      const sources = [];
+      for (const [freq, gain] of [
+        [34, 1],
+        [68, 0.5],
+        [102, 0.2],
+      ]) {
+        const osc = ctx.createOscillator();
+        osc.type = "sawtooth";
+        osc.frequency.value = freq;
+        const g = ctx.createGain();
+        g.gain.value = gain;
+        osc.connect(g).connect(lp);
+        sources.push(osc);
       }
-      if (!document.hidden) boom(a, 0.35 + Math.random() * 0.35);
-      a.bombTimer = setTimeout(tick, 9000 + Math.random() * 15000);
-    };
-    return setTimeout(tick, 3200 + Math.random() * 5000);
+      const wobble = ctx.createOscillator();
+      wobble.frequency.value = 0.7;
+      const depth = ctx.createGain();
+      depth.gain.value = 1.2;
+      wobble.connect(depth);
+      for (const osc of sources) depth.connect(osc.frequency);
+      sources.push(wobble);
+      const rumble = loopSource(audio.brown);
+      rumble.connect(filter("lowpass", 180)).connect(lp);
+      sources.push(rumble);
+      lp.connect(out);
+      out.gain.value = 0.06 * level;
+      return sources;
+    },
+    rotor(out, level) {
+      const ctx = audio.ctx;
+      const src = loopSource(audio.brown);
+      const am = ctx.createGain();
+      am.gain.value = 0.25;
+      src.connect(filter("lowpass", 650)).connect(am).connect(out);
+      // Blade slap: amplitude modulation at the rotor's beat.
+      const lfo = ctx.createOscillator();
+      lfo.frequency.value = 5.3;
+      const lfoGain = ctx.createGain();
+      lfoGain.gain.value = 0.22;
+      lfo.connect(lfoGain).connect(am.gain);
+      out.gain.value = 0.32 * level;
+      return [src, lfo];
+    },
+  };
+
+  function startBeds() {
+    stopBeds();
+    for (const b of scape.ambience) {
+      const build = BED_BUILDERS[b.sound];
+      if (!build) continue;
+      const out = audio.ctx.createGain();
+      out.connect(busFor(b.on));
+      const bed = { out, sources: [], timer: null, stopped: false };
+      bed.sources = build(out, b.level, bed);
+      for (const src of bed.sources) src.start();
+      audio.beds.push(bed);
+    }
   }
 
-  function noiseBurst(a, start, duration, gainValue, band, q = 1) {
-    const ctx = a.ctx;
+  function stopBeds() {
+    if (!audio) return;
+    for (const bed of audio.beds) {
+      bed.stopped = true;
+      if (bed.timer) clearTimeout(bed.timer);
+      setTarget(bed.out.gain, 0, 0.5);
+      const t = audio.ctx.currentTime + 0.8;
+      for (const src of bed.sources) {
+        try {
+          src.stop(t);
+        } catch {
+          /* already stopped */
+        }
+      }
+    }
+    audio.beds = [];
+  }
+
+  /* -------------------------------------------------------------- one-shots */
+
+  /** A filtered noise transient. */
+  function burst(
+    dest,
+    start,
+    duration,
+    gainValue,
+    band,
+    q = 1,
+    type = "bandpass",
+    buffer,
+  ) {
+    const ctx = audio.ctx;
     const src = ctx.createBufferSource();
-    src.buffer = a.noise;
-    const filter = ctx.createBiquadFilter();
-    filter.type = "bandpass";
-    filter.frequency.setValueAtTime(band, start);
-    filter.Q.value = q;
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, gainValue), start + 0.004);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-    src.connect(filter).connect(gain).connect(a.master);
-    src.start(start);
+    src.buffer = buffer || audio.noise;
+    src.loopStart = 0;
+    const f = ctx.createBiquadFilter();
+    f.type = type;
+    f.frequency.setValueAtTime(band, start);
+    f.Q.value = q;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, start);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gainValue), start + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    src.connect(f).connect(g).connect(dest);
+    src.start(start, Math.random() * 1.5);
     src.stop(start + duration + 0.05);
   }
 
-  function crackle(a, level = 1) {
-    const start = a.ctx.currentTime + Math.random() * 0.02;
-    noiseBurst(
-      a,
-      start,
-      0.02 + Math.random() * 0.05,
-      0.028 * level,
-      900 + Math.random() * 2200,
-      2.4,
-    );
-  }
-
-  function boom(a, scale = 1) {
-    const ctx = a.ctx;
-    const t = ctx.currentTime;
-
+  /** A falling sine: the body of a shot or a blast. */
+  function thump(dest, start, from, to, duration, gainValue) {
+    const ctx = audio.ctx;
     const osc = ctx.createOscillator();
     osc.type = "sine";
-    osc.frequency.setValueAtTime(72, t);
-    osc.frequency.exponentialRampToValueAtTime(27, t + 0.9);
-    const og = ctx.createGain();
-    og.gain.setValueAtTime(0.0001, t);
-    og.gain.exponentialRampToValueAtTime(Math.max(0.02, 0.42 * scale), t + 0.025);
-    og.gain.exponentialRampToValueAtTime(0.0001, t + 1.15);
-    osc.connect(og).connect(a.master);
-    osc.start(t);
-    osc.stop(t + 1.25);
-
-    const src = ctx.createBufferSource();
-    src.buffer = a.noise;
-    const lp = ctx.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.frequency.setValueAtTime(700, t);
-    lp.frequency.exponentialRampToValueAtTime(180, t + 0.7);
-    const ng = ctx.createGain();
-    ng.gain.setValueAtTime(0.0001, t);
-    ng.gain.exponentialRampToValueAtTime(Math.max(0.02, 0.27 * scale), t + 0.02);
-    ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.75);
-    src.connect(lp).connect(ng).connect(a.master);
-    src.start(t);
-    src.stop(t + 0.8);
-
-    flashBoom();
-  }
-
-  function beep(a, at, frequency, level = 0.045) {
-    const ctx = a.ctx;
-    const osc = ctx.createOscillator();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(frequency, at);
+    osc.frequency.setValueAtTime(from, start);
+    osc.frequency.exponentialRampToValueAtTime(to, start + duration);
     const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, at);
-    g.gain.exponentialRampToValueAtTime(level, at + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.08);
-    osc.connect(g).connect(a.master);
-    osc.start(at);
-    osc.stop(at + 0.1);
+    g.gain.setValueAtTime(0.0001, start);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gainValue), start + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    osc.connect(g).connect(dest);
+    osc.start(start);
+    osc.stop(start + duration + 0.05);
+  }
+
+  /** The output a single event writes into: distance shapes level and tone. */
+  function eventOut(ev) {
+    const d = DISTANCE[ev.distance] || DISTANCE.mid;
+    const lp = filter("lowpass", d.cutoff, 0.5);
+    const g = audio.ctx.createGain();
+    g.gain.value = d.gain * ev.level;
+    lp.connect(g).connect(busFor(ev.on));
+    later(() => {
+      try {
+        lp.disconnect();
+        g.disconnect();
+      } catch {
+        /* already gone */
+      }
+    }, 9000);
+    return { dest: lp, d };
+  }
+
+  function shot(dest, t, d, scale = 1) {
+    burst(dest, t, 0.09, 0.5 * scale, 1800, 0.8);
+    thump(dest, t, 120, 48, 0.09, 0.32 * scale);
+    // Distance adds the slap back off the treeline.
+    burst(dest, t + 0.26, 0.14, 0.5 * d.echo * scale, 1300, 0.7);
+    if (d.echo > 0.3) burst(dest, t + 0.62, 0.2, 0.25 * d.echo * scale, 900, 0.6);
+  }
+
+  function boom(dest, t, scale, d) {
+    thump(dest, t, 72, 27, 1.1, 0.42 * scale);
+    burst(dest, t, 0.75, 0.27 * scale, 700, 0.5, "lowpass");
+    if (d && d.echo > 0.3) thump(dest, t + 0.5, 50, 25, 1.4, 0.12 * scale);
+  }
+
+  const EVENT_PLAYERS = {
+    gunfire(ev) {
+      const { dest, d } = eventOut(ev);
+      let t = audio.ctx.currentTime + 0.02;
+      const n = 1 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < n; i++) {
+        shot(dest, t, d, rand(0.8, 1.1));
+        t += rand(0.35, 1.1);
+      }
+    },
+    burst(ev) {
+      const { dest, d } = eventOut(ev);
+      let t = audio.ctx.currentTime + 0.02;
+      const n = 5 + Math.floor(Math.random() * 7);
+      for (let i = 0; i < n; i++) {
+        shot(dest, t, d, rand(0.7, 1));
+        t += 0.085 + rand(-0.008, 0.008);
+      }
+    },
+    suppressed(ev) {
+      const { dest } = eventOut(ev);
+      let t = audio.ctx.currentTime + 0.02;
+      const n = 1 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < n; i++) {
+        // A muffled pop, then the bolt cycling.
+        burst(dest, t, 0.05, 0.32, 700, 0.6, "lowpass");
+        thump(dest, t, 170, 80, 0.04, 0.2);
+        burst(dest, t + 0.05, 0.006, 0.12, 3800, 0.9, "highpass");
+        burst(dest, t + 0.09, 0.005, 0.07, 3200, 0.9, "highpass");
+        t += rand(0.35, 0.8);
+      }
+    },
+    artillery(ev) {
+      const { dest, d } = eventOut(ev);
+      const t = audio.ctx.currentTime + 0.02;
+      boom(dest, t, rand(0.7, 1), d);
+      if (ev.distance !== "distant" && ev.on === "local") pulse("flash");
+    },
+    mortar(ev) {
+      const { dest, d } = eventOut(ev);
+      const t = audio.ctx.currentTime + 0.02;
+      if (ev.distance !== "distant") {
+        const osc = audio.ctx.createOscillator();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(1400, t);
+        osc.frequency.exponentialRampToValueAtTime(560, t + 1.3);
+        const g = audio.ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.035, t + 0.3);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 1.32);
+        osc.connect(g).connect(dest);
+        osc.start(t);
+        osc.stop(t + 1.4);
+      }
+      boom(dest, t + 1.35, 0.7, d);
+      if (ev.distance === "near" && ev.on === "local") later(() => pulse("flash"), 1350);
+    },
+    explosion(ev) {
+      const { dest, d } = eventOut(ev);
+      const t = audio.ctx.currentTime + 0.02;
+      boom(dest, t, 1, d);
+      burst(dest, t, 0.4, 0.35, 2400, 0.4);
+      for (let i = 0; i < 6; i++)
+        burst(dest, t + rand(0.3, 1.4), rand(0.02, 0.06), 0.05, rand(1500, 4000), 2);
+      if (ev.on === "local") pulse("flash");
+    },
+    thunder(ev) {
+      const { dest, d } = eventOut(ev);
+      const t = audio.ctx.currentTime + 0.05;
+      if (ev.on === "local") pulse("bolt");
+      const delay = ev.distance === "near" ? 0.1 : ev.distance === "mid" ? 1.2 : 3;
+      if (ev.distance === "near") burst(dest, t, 0.05, 0.3, 1800, 0.6, "highpass");
+      const src = audio.ctx.createBufferSource();
+      src.buffer = audio.brown;
+      src.loop = true;
+      const lp = audio.ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(220, t + delay);
+      lp.frequency.exponentialRampToValueAtTime(80, t + delay + 4.5);
+      const g = audio.ctx.createGain();
+      const peak = 0.45 * (d.gain + 0.3);
+      g.gain.setValueAtTime(0.0001, t + delay);
+      g.gain.exponentialRampToValueAtTime(peak, t + delay + 0.35);
+      g.gain.exponentialRampToValueAtTime(peak * 0.4, t + delay + 1.4);
+      g.gain.exponentialRampToValueAtTime(peak * 0.7, t + delay + 2);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + delay + 5);
+      src.connect(lp).connect(g).connect(dest);
+      src.start(t + delay);
+      src.stop(t + delay + 5.2);
+    },
+  };
+
+  function playEvent(ev) {
+    if (!audio || document.hidden) return;
+    EVENT_PLAYERS[ev.sound]?.(ev);
+  }
+
+  /** Local events recur on their own clock; net events wait for a transmission. */
+  function startLoops() {
+    stopLoops();
+    for (const ev of scape.events) {
+      if (ev.on === "net") continue;
+      const loop = { stopped: false, timer: null };
+      const tick = () => {
+        if (loop.stopped || !audio) return;
+        playEvent(ev);
+        loop.timer = later(tick, rand(ev.every[0], ev.every[1]) * 1000);
+      };
+      // First one comes early so the scene is established, not after a minute.
+      loop.timer = later(tick, rand(2, Math.min(10, ev.every[0])) * 1000);
+      audio.loops.push(loop);
+    }
+    if (scape.radio.analog) {
+      const loop = { stopped: false, timer: null };
+      const tick = () => {
+        if (loop.stopped || !audio) return;
+        if (!document.hidden) {
+          burst(audio.master, audio.ctx.currentTime, 0.006, 0.02, rand(1800, 3200), 1.5);
+        }
+        loop.timer = later(tick, rand(5000, 14000));
+      };
+      loop.timer = later(tick, rand(3000, 8000));
+      audio.loops.push(loop);
+    }
+  }
+
+  function stopLoops() {
+    if (!audio) return;
+    for (const loop of audio.loops) {
+      loop.stopped = true;
+      if (loop.timer) clearTimeout(loop.timer);
+    }
+    audio.loops = [];
   }
 
   /* -------------------------------------------------------------- environment */
 
-  function syncAmbience() {
+  function setEnvironment(next) {
+    if (destroyed) return null;
+    if (next === null || next === undefined) {
+      scape = null;
+      renderOverlay();
+      if (audio) {
+        stopLoops();
+        stopBeds();
+        setTarget(audio.idleHiss.gain, 0, 0.3);
+      }
+      return null;
+    }
+    scape = resolveSoundscape(next.soundscape ? next.soundscape : next);
     renderOverlay();
-    const silent = isSilentEnvironment(env);
-    if (silent && !audio) return;
-
     const a = ensureAudio();
-    if (!a) return;
-
-    stopAmbientTimers(a);
-    setAmbientLevels(a);
-    if (!silent) startAmbientTimers(a);
+    if (!a) return scape;
+    applyChannel();
+    startBeds();
+    startLoops();
+    return scape;
   }
 
-  function setEnvironment(next) {
-    env = normalizeEnvironment(next);
-    if (!destroyed) syncAmbience();
-    return { weather: env.weather, hazards: [...env.hazards], radio: { ...env.radio } };
+  function setBackgroundVolume(value) {
+    bgVolume = clamp(Number(value) || 0, 0, 1);
+    try {
+      localStorage.setItem("pb-bg", String(bgVolume));
+    } catch {
+      /* storage may be blocked */
+    }
+    if (audio) {
+      setTarget(audio.bg.gain, bgVolume, 0.15);
+      setTarget(audio.netBg.gain, bgVolume, 0.15);
+    }
   }
 
   /* -------------------------------------------------------------- transmission */
 
+  /** Everything a received transmission does to the channel, scheduled up front. */
   function scheduleTransmission(a, start, duration, text, presetId) {
-    const strength = env.radio.strength;
-    const staticLevel = Math.min(
-      0.32,
-      (env.radio.static ? 0.07 : 0) + (1 - strength) * 0.22,
-    );
+    const r = scape?.radio || {
+      analog: true,
+      stutter: "none",
+      static: "none",
+      fading: false,
+      strength: 5,
+    };
+    const end = start + Math.max(0.2, duration);
+    const rnd = mulberry32(hashString(`${presetId}:${text}`) + r.strength * 997);
 
-    if (staticLevel > 0.002) {
-      const g = a.rxStaticGain.gain;
+    // Squelch: the carrier opens with a short rush and closes with a tail.
+    if (r.analog) {
+      burst(a.master, start - 0.03, 0.07, 0.09, 2200, 1.1);
+      burst(a.master, end + 0.02, 0.12, 0.06, 900, 1.1);
+    }
+
+    const hiss = rxHissLevel();
+    if (hiss > 0.001) {
+      const g = a.rxHiss.gain;
       g.cancelScheduledValues(start);
       g.setValueAtTime(0.0001, start);
-      g.linearRampToValueAtTime(staticLevel, start + 0.08);
-      g.setValueAtTime(staticLevel, start + Math.max(0.12, duration - 0.25));
-      g.linearRampToValueAtTime(0.0001, start + Math.max(0.18, duration));
+      g.linearRampToValueAtTime(hiss, start + 0.08);
+      g.setValueAtTime(hiss, Math.max(start + 0.1, end - 0.2));
+      g.linearRampToValueAtTime(0.0001, end + 0.05);
     }
 
-    if (env.radio.stutter && duration > 0.7) {
-      const g = a.stutterGain.gain;
-      g.cancelScheduledValues(start);
-      g.setValueAtTime(1, start);
-      const rnd = mulberry32(
-        hashString(`${presetId}:${text}`) + Math.round(strength * 997),
-      );
-      const count = Math.max(1, Math.min(3, Math.round(duration / 2.4)));
-      for (let i = 0; i < count; i++) {
-        const at = start + 0.25 + rnd() * Math.max(0.15, duration - 0.7);
-        const drop = 0.04 + rnd() * 0.05;
-        g.setValueAtTime(1, at);
-        g.linearRampToValueAtTime(0.06, at + 0.012);
-        g.setValueAtTime(0.06, at + drop);
-        g.linearRampToValueAtTime(1, at + drop + 0.035);
-        noiseBurst(a, at + drop * 0.5, 0.028, 0.03, 1150 + rnd() * 900, 2);
-      }
-      g.setValueAtTime(1, start + duration + 0.1);
+    // The far station's surroundings come through only while it transmits.
+    const gate = a.netGate.gain;
+    gate.cancelScheduledValues(start);
+    gate.setValueAtTime(0, start);
+    gate.linearRampToValueAtTime(1, start + 0.06);
+    gate.setValueAtTime(1, end);
+    gate.linearRampToValueAtTime(0, end + 0.08);
+    for (const ev of scape?.events || []) {
+      if (ev.on !== "net" || rnd() > NET_CHANCE(ev.every)) continue;
+      const at = rnd() * Math.max(0.2, duration - 1);
+      later(() => playEvent(ev), (start - a.ctx.currentTime + at) * 1000);
     }
+
+    // Fading: the signal swells and sinks, and the hiss rises as it sinks.
+    const fade = a.fadeGain.gain;
+    fade.cancelScheduledValues(start);
+    fade.setValueAtTime(1, start);
+    if (r.fading) {
+      for (let t = start + 0.3; t < end; t += 0.25 + rnd() * 0.35) {
+        fade.linearRampToValueAtTime(0.3 + rnd() * 0.7, t);
+      }
+    }
+    fade.linearRampToValueAtTime(1, end + 0.05);
+
+    // Stutter: the analog channel drops now and then; heavy stutter often.
+    const g = a.stutterGain.gain;
+    g.cancelScheduledValues(start);
+    g.setValueAtTime(1, start);
+    const drops =
+      r.stutter === "heavy"
+        ? Math.max(1, Math.min(4, Math.round(duration / 2)))
+        : r.stutter === "light"
+          ? Math.round(duration / 4) + (rnd() < 0.5 ? 1 : 0)
+          : r.analog && rnd() < 0.45
+            ? 1
+            : 0;
+    if (duration > 0.8) {
+      for (let i = 0; i < drops; i++) {
+        const at = start + 0.25 + rnd() * Math.max(0.15, duration - 0.6);
+        const heavy = r.stutter === "heavy";
+        const len = heavy ? 0.04 + rnd() * 0.06 : 0.015 + rnd() * 0.02;
+        const depth = heavy ? 0.05 : 0.3;
+        g.setValueAtTime(1, at);
+        g.linearRampToValueAtTime(depth, at + 0.008);
+        g.setValueAtTime(depth, at + len);
+        g.linearRampToValueAtTime(1, at + len + 0.02);
+        burst(a.master, at + len * 0.4, 0.02, heavy ? 0.05 : 0.02, 1150 + rnd() * 900, 2);
+      }
+    }
+    g.setValueAtTime(1, end + 0.1);
   }
 
   function endTransmission(a) {
     if (!a || destroyed) return;
     const now = a.ctx.currentTime;
     try {
-      a.stutterGain.gain.cancelScheduledValues(now);
-      a.stutterGain.gain.setValueAtTime(1, now);
-      a.rxStaticGain.gain.cancelScheduledValues(now);
-      a.rxStaticGain.gain.setTargetAtTime(0.0001, now, 0.05);
+      for (const p of [a.stutterGain.gain, a.fadeGain.gain]) {
+        p.cancelScheduledValues(now);
+        p.setValueAtTime(1, now);
+      }
+      a.rxHiss.gain.cancelScheduledValues(now);
+      a.rxHiss.gain.setTargetAtTime(0.0001, now, 0.05);
+      a.netGate.gain.cancelScheduledValues(now);
+      a.netGate.gain.setTargetAtTime(0, now, 0.03);
     } catch {
       /* context may be closing */
     }
@@ -950,9 +1022,6 @@ export function createRadioEffects({
     if (typeof Blob !== "undefined" && media instanceof Blob) {
       return ctx.decodeAudioData(await media.arrayBuffer());
     }
-    if (media && typeof media === "object" && typeof media.currentSrc === "string") {
-      media = media.currentSrc || media.src;
-    }
     if (typeof media === "string") {
       const res = await fetch(media);
       if (!res.ok) throw new Error(`audio fetch failed: ${res.status}`);
@@ -964,68 +1033,54 @@ export function createRadioEffects({
   async function playThroughChain(media, text, presetId) {
     const a = ensureAudio();
     if (!a) return false;
-
     const buffer = await decodeMedia(a.ctx, media);
     const src = a.ctx.createBufferSource();
     src.buffer = buffer;
     src.connect(a.speechIn);
-    const start = a.ctx.currentTime + 0.04;
+    const start = a.ctx.currentTime + 0.08;
     activeSource = src;
-
     scheduleTransmission(a, start, buffer.duration, text || "", presetId);
-
     const ended = new Promise((resolve) => {
       src.onended = () => resolve();
       wait(Math.ceil((buffer.duration + 2) * 1000)).then(resolve);
     });
     src.start(start);
     await ended;
-
     try {
       src.stop();
     } catch {
       /* already ended */
     }
     if (activeSource === src) activeSource = null;
+    await wait(160); // let the squelch tail finish
     endTransmission(a);
     return true;
   }
 
   function browserSpeak(text, presetId) {
     return new Promise((resolve) => {
-      const synth = typeof window !== "undefined" ? window.speechSynthesis : null;
-      const Utterance =
-        typeof window !== "undefined" ? window.SpeechSynthesisUtterance : null;
+      const synth = window.speechSynthesis;
+      const Utterance = window.SpeechSynthesisUtterance;
       if (!synth || !Utterance) return resolve(false);
-
       const cfg = VOICE_PRESETS[presetId] || VOICE_PRESETS["field-radio"];
       const utterance = new Utterance(text);
       const voice = pickBrowserVoice(presetId);
-      if (voice) {
-        utterance.voice = voice;
-        utterance.lang = voice.lang || "en-US";
-      } else {
-        utterance.lang = "en-US";
-      }
+      utterance.voice = voice || null;
+      utterance.lang = voice?.lang || "en-US";
       utterance.rate = cfg.rate;
       utterance.pitch = cfg.pitch;
       utterance.volume = cfg.volume;
-
       let done = false;
       const finish = () => {
         if (done) return;
         done = true;
-        if (speechTimer) {
-          clearTimeout(speechTimer);
-          speechTimer = null;
-        }
+        if (speechTimer) clearTimeout(speechTimer);
+        speechTimer = null;
         resolve(true);
       };
-
       utterance.onend = finish;
       utterance.onerror = finish;
       speechTimer = setTimeout(finish, Math.max(4000, text.length * 140));
-
       try {
         synth.cancel();
         synth.speak(utterance);
@@ -1044,17 +1099,13 @@ export function createRadioEffects({
       }
       activeSource = null;
     }
-    if (typeof window !== "undefined" && window.speechSynthesis) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch {
-        /* nothing queued */
-      }
+    try {
+      window.speechSynthesis?.cancel();
+    } catch {
+      /* nothing queued */
     }
-    if (speechTimer) {
-      clearTimeout(speechTimer);
-      speechTimer = null;
-    }
+    if (speechTimer) clearTimeout(speechTimer);
+    speechTimer = null;
   }
 
   function isMedia(value) {
@@ -1066,54 +1117,37 @@ export function createRadioEffects({
     }
     if (typeof Blob !== "undefined" && value instanceof Blob) return true;
     if (typeof ArrayBuffer !== "undefined" && value instanceof ArrayBuffer) return true;
-    if (typeof AudioBuffer !== "undefined" && value instanceof AudioBuffer) return true;
-    return Boolean(
-      value && typeof value === "object" && typeof value.currentSrc === "string",
-    );
-  }
-
-  function speakOptions(input, extra) {
-    if (input && typeof input === "object" && !isMedia(input)) {
-      return { ...input, ...(extra || {}) };
-    }
-    return { text: input, ...(extra || {}) };
+    return typeof AudioBuffer !== "undefined" && value instanceof AudioBuffer;
   }
 
   /**
-   * Speak one transmission through the radio.
-   * Accepts plain text (browser SpeechSynthesis) or server TTS audio:
-   *   speakWithEffects("ROGER, OVER.")
-   *   speakWithEffects({ text: say, audio: dataUrl })
-   *   speakWithEffects({ text: say, audio: "/api/audio/123.mp3" })
+   * Speak one transmission through the radio: server audio when given, the
+   * browser voice otherwise.
    */
   async function speakWithEffects(input, extra = {}) {
     if (destroyed) return false;
-
-    const opts = speakOptions(input, extra);
+    const opts =
+      input && typeof input === "object" && !isMedia(input)
+        ? { ...input, ...extra }
+        : { text: input, ...extra };
     const text = String(opts.text ?? opts.say ?? "").trim();
-    const media = opts.audio ?? opts.url ?? opts.src ?? (isMedia(input) ? input : null);
+    const media = opts.audio ?? (isMedia(input) ? input : null);
     const presetId = normalizeVoicePreset(opts.voicePreset ?? opts.preset) || preset;
 
     stopCurrent();
     const a = ensureAudio();
-
     if (media) {
       try {
         return await playThroughChain(media, text, presetId);
       } catch {
-        // Bad or unsupported audio: fall back to the local voice rather than
-        // dropping the transmission.
+        // Bad or unsupported audio: use the local voice rather than drop it.
       }
     }
-
     if (!text) return false;
-
-    const estimate = Math.max(1.4, Math.min(45, text.length * 0.078));
     if (a) {
-      const start = a.ctx.currentTime + 0.03;
-      scheduleTransmission(a, start, estimate, text, presetId);
+      const estimate = Math.max(1.4, Math.min(45, text.length * 0.078));
+      scheduleTransmission(a, a.ctx.currentTime + 0.05, estimate, text, presetId);
     }
-
     try {
       return await browserSpeak(text, presetId);
     } finally {
@@ -1121,145 +1155,67 @@ export function createRadioEffects({
     }
   }
 
-  /* -------------------------------------------------------------- one-shots */
-
-  function burstRain() {
-    const a = ensureAudio();
-    if (!a) return Promise.resolve(false);
-    const ctx = a.ctx;
-    const t = ctx.currentTime;
-    const src = ctx.createBufferSource();
-    src.buffer = a.noise;
-    src.loop = true;
-    const hp = ctx.createBiquadFilter();
-    hp.type = "highpass";
-    hp.frequency.value = 800;
-    const lp = ctx.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.frequency.value = 6800;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.16, t + 0.5);
-    g.gain.setValueAtTime(0.16, t + 1.9);
-    g.gain.linearRampToValueAtTime(0.0001, t + 2.9);
-    src.connect(hp).connect(lp).connect(g).connect(a.master);
-    src.start(t);
-    src.stop(t + 3);
-    return wait(3000);
-  }
-
-  function burstFire() {
-    const a = ensureAudio();
-    if (!a) return Promise.resolve(false);
-    const ctx = a.ctx;
-    const t = ctx.currentTime;
-    const src = ctx.createBufferSource();
-    src.buffer = a.brown;
-    src.loop = true;
-    const lp = ctx.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.frequency.value = 520;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.08, t + 0.25);
-    g.gain.setValueAtTime(0.08, t + 1.7);
-    g.gain.linearRampToValueAtTime(0.0001, t + 2.3);
-    src.connect(lp).connect(g).connect(a.master);
-    src.start(t);
-    src.stop(t + 2.4);
-
-    for (let i = 0; i < 8; i++) {
-      later(
-        () => {
-          if (audio) crackle(audio, 0.6 + Math.random() * 0.5);
-        },
-        120 + i * 260 + Math.random() * 150,
-      );
-    }
-    return wait(2500);
-  }
-
-  function burstBombs() {
-    const a = ensureAudio();
-    if (!a) return Promise.resolve(false);
-    boom(a, 1);
-    later(
-      () => {
-        if (audio) boom(audio, 0.45);
-      },
-      780 + Math.random() * 400,
-    );
-    return wait(1900);
-  }
-
-  function burstRadioStrength() {
-    const a = ensureAudio();
-    if (!a) return Promise.resolve(false);
-    const ctx = a.ctx;
-    const t = ctx.currentTime;
-
-    const src = ctx.createBufferSource();
-    src.buffer = a.noise;
-    src.loop = true;
-    const bp = ctx.createBiquadFilter();
-    bp.type = "bandpass";
-    bp.Q.value = 5;
-    bp.frequency.setValueAtTime(380, t);
-    bp.frequency.exponentialRampToValueAtTime(2800, t + 1.45);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.2, t + 0.12);
-    g.gain.setValueAtTime(0.2, t + 1);
-    g.gain.linearRampToValueAtTime(0.0001, t + 1.5);
-    src.connect(bp).connect(g).connect(a.master);
-    src.start(t);
-    src.stop(t + 1.6);
-
-    beep(a, t + 1.48, 900);
-    beep(a, t + 1.62, 1240);
-    return wait(1900);
-  }
-
-  function burstStutters() {
-    const a = ensureAudio();
-    if (!a) return Promise.resolve(false);
-    const t = a.ctx.currentTime;
-    for (let i = 0; i < 6; i++) {
-      noiseBurst(a, t + i * 0.13, 0.045, 0.07, 950 + Math.random() * 900, 2.2);
-    }
-    return wait(1100);
-  }
-
-  function burstClear() {
-    const a = ensureAudio();
-    if (!a) return Promise.resolve(false);
-    noiseBurst(a, a.ctx.currentTime, 0.08, 0.08, 2200, 1.2);
-    return wait(180);
-  }
+  /* -------------------------------------------------------------- preview */
 
   /**
-   * Play a named environment cue once. Ambient states (rain/fire) are normally
-   * driven by setEnvironment; this is the builder/preview path.
+   * Play a short sample of an environment: the beds, one of each event, and
+   * one burst of received static so the channel can be heard. Restores the
+   * previous environment when done. Used by the briefing's "Play sample".
    */
+  async function preview(environment, seconds = 9) {
+    if (destroyed) return false;
+    const previous = scape;
+    const sample = setEnvironment(environment);
+    const a = audio;
+    if (!a || !sample) return false;
+    stopLoops(); // the sample plays each event once instead of on its clock
+    const events = sample.events;
+    events.forEach((ev, i) => {
+      later(
+        () => {
+          if (ev.on === "net") {
+            const t = a.ctx.currentTime;
+            a.netGate.gain.cancelScheduledValues(t);
+            a.netGate.gain.setValueAtTime(1, t);
+            a.netGate.gain.setValueAtTime(1, t + 2.5);
+            a.netGate.gain.linearRampToValueAtTime(0, t + 2.6);
+          }
+          playEvent(ev);
+        },
+        600 + i * Math.max(1200, ((seconds - 2) * 1000) / Math.max(1, events.length)),
+      );
+    });
+    // A two-second empty transmission: squelch, hiss, fading and drops.
+    later(
+      () => scheduleTransmission(a, a.ctx.currentTime + 0.05, 2, "sample", preset),
+      300,
+    );
+    await wait(seconds * 1000);
+    endTransmission(a);
+    setEnvironment(previous ? { soundscape: previous } : null);
+    return true;
+  }
+
+  /** Back-compat: play a named cue once. */
   function playEffect(name) {
-    if (destroyed) return Promise.resolve(false);
-    const id = effectId(name);
-    switch (id) {
-      case "rain":
-        return burstRain();
-      case "fire":
-        return burstFire();
-      case "bombs":
-        return burstBombs();
-      case "radio-strength":
-        return burstRadioStrength();
-      case "stutters":
-        return burstStutters();
-      case "clear":
-        return burstClear();
-      default:
-        return Promise.resolve(false);
+    if (destroyed || !ensureAudio()) return Promise.resolve(false);
+    const id = String(name || "").toLowerCase();
+    const ev = {
+      sound: id === "bombs" ? "artillery" : id,
+      distance: "mid",
+      level: 1,
+      on: "local",
+      every: [10, 20],
+    };
+    if (EVENT_PLAYERS[ev.sound]) {
+      playEvent(ev);
+      return wait(1500);
     }
+    if (id === "stutters" || id === "radio-strength") {
+      scheduleTransmission(audio, audio.ctx.currentTime + 0.05, 1.5, id, preset);
+      return wait(1700).then(() => (endTransmission(audio), true));
+    }
+    return Promise.resolve(false);
   }
 
   /* -------------------------------------------------------------- teardown */
@@ -1267,64 +1223,45 @@ export function createRadioEffects({
   function destroy() {
     if (destroyed) return;
     destroyed = true;
-
     stopCurrent();
     clearTimers();
-
-    if (voicesListener && typeof window !== "undefined" && window.speechSynthesis) {
-      try {
-        window.speechSynthesis.removeEventListener?.("voiceschanged", voicesListener);
-      } catch {
-        /* nothing to remove */
-      }
+    if (isBrowser) {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.speechSynthesis?.removeEventListener?.("voiceschanged", refreshVoices);
     }
-    voicesListener = null;
-
     if (audio) {
-      stopAmbientTimers(audio);
-      for (const src of [audio.rainSrc, audio.fireSrc, audio.staticSrc]) {
-        try {
-          src.stop();
-        } catch {
-          /* already stopped */
-        }
-      }
+      stopLoops();
+      stopBeds();
       try {
+        audio.hissSrc.stop();
         audio.ctx.close();
       } catch {
         /* already closed */
       }
       audio = null;
     }
-
-    if (overlay) {
-      const { el, host: overlayHost, positionPatched, previousPosition } = overlay;
-      try {
-        el.remove();
-      } catch {
-        /* detached */
-      }
-      if (positionPatched && overlayHost) {
-        try {
-          overlayHost.style.position = previousPosition;
-        } catch {
-          /* detached */
-        }
-      }
-      overlay = null;
-    }
+    overlay?.el.remove();
+    overlay = null;
   }
 
-  return { setEnvironment, playEffect, speakWithEffects, destroy };
+  if (environment) setEnvironment(environment);
+
+  return {
+    setEnvironment,
+    setBackgroundVolume,
+    preview,
+    playEffect,
+    speakWithEffects,
+    destroy,
+    get soundscape() {
+      return scape;
+    },
+    isQuiet: () => !scape || isDefaultSoundscape(scape),
+  };
 }
 
 /* ------------------------------------------------------------------ singleton */
 
-/**
- * Module-level facade for callers (including the in-flight app shell) that do
- * not want to hold the factory result themselves. It lazily creates one
- * effects layer clipped to #environment-effects (or the page body).
- */
 let defaultEffects = null;
 
 export function getRadioEffects(options = {}) {
@@ -1339,17 +1276,15 @@ export function getRadioEffects(options = {}) {
   return defaultEffects;
 }
 
-export function setEnvironment(environment) {
-  return getRadioEffects().setEnvironment(environment);
-}
-
-export function playEffect(name) {
-  return getRadioEffects().playEffect(name);
-}
-
-export function speakWithEffects(input, options = {}) {
-  return getRadioEffects().speakWithEffects(input, options);
-}
+export const setEnvironment = (environment) =>
+  getRadioEffects().setEnvironment(environment);
+export const setBackgroundVolume = (value) =>
+  getRadioEffects().setBackgroundVolume(value);
+export const preview = (environment, seconds) =>
+  getRadioEffects().preview(environment, seconds);
+export const playEffect = (name) => getRadioEffects().playEffect(name);
+export const speakWithEffects = (input, options = {}) =>
+  getRadioEffects().speakWithEffects(input, options);
 
 export function destroyRadioEffects() {
   if (defaultEffects) {
@@ -1358,7 +1293,5 @@ export function destroyRadioEffects() {
   }
 }
 
-/** Alias so a module-namespace caller can treat the facade like an instance. */
 export const destroy = destroyRadioEffects;
-
 export default createRadioEffects;

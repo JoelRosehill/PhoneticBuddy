@@ -4,6 +4,11 @@ import { ROOT } from "./prompt.mjs";
 import { generateDetails } from "./details.mjs";
 import { callsignDetails, safeCallsign } from "./callsign.mjs";
 import { STRICT_FORMAT } from "./comm-format.mjs";
+import {
+  resolveSoundscape,
+  validateSoundscape,
+  WEATHER as SOUND_WEATHER,
+} from "../../public/soundscape.js";
 
 const DIR = path.join(ROOT, "missions");
 
@@ -26,7 +31,7 @@ export const VOICE_PRESET_VOICES = {
   "drill-instructor": "en-US-ChristopherNeural",
 };
 
-export const WEATHER = ["clear", "rain"];
+export const WEATHER = SOUND_WEATHER;
 export const HAZARDS = ["fire", "bombs"];
 
 /** Identifiers the browser effects layer understands. */
@@ -56,12 +61,6 @@ export const CATEGORIES = [
 
 const DEFAULT_OPERATOR = "BRAVO TWO ONE";
 const DEFAULT_OPERATOR_VOICE = "en-US-GuyNeural";
-const DEFAULT_ENVIRONMENT = {
-  weather: "clear",
-  hazards: [],
-  radio: { strength: 5, stutter: false, static: false },
-};
-
 /* ------------------------------------------------------------------ helpers */
 
 const isObject = (v) => Boolean(v) && typeof v === "object" && !Array.isArray(v);
@@ -126,28 +125,29 @@ function weatherId(value, fallback = "clear") {
 
 export function normaliseEnvironment(environment, fallbackWeather = "clear") {
   const env = isObject(environment) ? environment : {};
-  const weather = WEATHER.includes(env.weather)
-    ? env.weather
-    : weatherId(env.weather || fallbackWeather);
+  const soundscape = resolveSoundscape(
+    env.weather === undefined ? { ...env, weather: weatherId(fallbackWeather) } : env,
+  );
+  const sounds = new Set([
+    ...soundscape.ambience.map((b) => b.sound),
+    ...soundscape.events.map((e) => e.sound),
+  ]);
 
-  const hazards = asArray(env.hazards)
-    .map((h) => asString(h).toLowerCase())
-    .filter((h, i, all) => HAZARDS.includes(h) && all.indexOf(h) === i);
+  const hazards = [];
+  if (sounds.has("fire")) hazards.push("fire");
+  if (["artillery", "mortar", "explosion"].some((s) => sounds.has(s)))
+    hazards.push("bombs");
 
-  const radioRaw = isObject(env.radio) ? env.radio : {};
-  const strengthValue = Number(radioRaw.strength);
-  const strength = Number.isFinite(strengthValue)
-    ? Math.max(0, Math.min(5, Math.round(strengthValue)))
-    : DEFAULT_ENVIRONMENT.radio.strength;
-
+  const r = soundscape.radio;
   const radio = {
-    strength,
-    stutter: radioRaw.stutter === true,
-    static: radioRaw.static === true,
+    strength: r.strength,
+    // Text stutter on the server is for a broken link, not the analog default.
+    stutter: r.stutter === "heavy",
+    static: r.static !== "none",
   };
+  const weather = ["rain", "storm"].includes(soundscape.weather) ? "rain" : "clear";
 
-  const effects = [];
-  effects.push(weather === "rain" ? "rain" : "clear");
+  const effects = [weather];
   if (hazards.includes("fire")) effects.push("fire");
   if (hazards.includes("bombs")) effects.push("bombs");
   if (radio.strength <= 2) effects.push("radio-strength");
@@ -157,6 +157,7 @@ export function normaliseEnvironment(environment, fallbackWeather = "clear") {
     weather,
     hazards,
     radio,
+    soundscape,
     effects,
     identifiers: [...effects],
   };
@@ -280,26 +281,8 @@ export function validateMission(raw) {
   if (!isObject(raw.environment)) {
     errors.push("environment is required");
   } else {
-    if (!WEATHER.includes(raw.environment.weather)) {
-      errors.push(`environment.weather must be one of ${WEATHER.join(", ")}`);
-    }
-    if (!Array.isArray(raw.environment.hazards)) {
-      errors.push("environment.hazards must be an array");
-    } else if (raw.environment.hazards.some((h) => !HAZARDS.includes(h))) {
-      errors.push(`environment.hazards may only contain ${HAZARDS.join(", ")}`);
-    }
-    if (!isObject(raw.environment.radio)) {
-      errors.push("environment.radio must be an object");
-    } else {
-      if (typeof raw.environment.radio.strength !== "number") {
-        errors.push("environment.radio.strength must be a number");
-      }
-      if (typeof raw.environment.radio.stutter !== "boolean") {
-        errors.push("environment.radio.stutter must be a boolean");
-      }
-      if (typeof raw.environment.radio.static !== "boolean") {
-        errors.push("environment.radio.static must be a boolean");
-      }
+    for (const problem of validateSoundscape(raw.environment)) {
+      errors.push(`environment: ${problem}`);
     }
   }
 

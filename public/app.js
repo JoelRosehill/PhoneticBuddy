@@ -1,5 +1,6 @@
 import { MissionMap } from "./map.js";
 import { t, getLang, setLang, applyStatic } from "./i18n.js";
+import { resolveSoundscape, isDefaultSoundscape } from "./soundscape.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -180,25 +181,9 @@ function humanizeKey(key) {
 
 /* --------------------------------------------------------- mission shape */
 
+/** Any environment from the server or a mission file -> the resolved soundscape. */
 function normalizeEnvironment(env = {}) {
-  const source = env && typeof env === "object" ? env : {};
-  const radio = source.radio && typeof source.radio === "object" ? source.radio : {};
-  const raw = Number(radio.strength);
-  const strength = Number.isFinite(raw)
-    ? Math.max(0, Math.min(5, Math.round(raw <= 1 ? raw * 5 : raw)))
-    : 5;
-
-  return {
-    ...source,
-    weather: source.weather === "rain" ? "rain" : "clear",
-    hazards: Array.isArray(source.hazards) ? source.hazards.map(String) : [],
-    radio: {
-      ...radio,
-      strength,
-      stutter: Boolean(radio.stutter),
-      static: Boolean(radio.static),
-    },
-  };
+  return resolveSoundscape(env);
 }
 
 /** Pack names in the interface language when the interface knows the pack. */
@@ -514,52 +499,49 @@ function applyEnvironment(env) {
   }
 }
 
-function playEffect(name) {
-  if (!name) return;
-  const api = effectsApi();
-  if (!api || typeof api.playEffect !== "function") return;
+/** Mission exit: everything goes quiet, the analog hiss included. */
+function silenceEffects() {
+  state.environment = null;
+  renderEnvChip();
   try {
-    api.playEffect(String(name));
-  } catch (err) {
-    console.warn("[effects] playEffect failed", err);
+    effectsApi()?.setEnvironment?.(null);
+  } catch {
+    /* optional layer */
   }
 }
 
-function effectsForTurn() {
-  const env = state.environment;
-  if (!env) return;
-
-  // Ambient rain, fire and bombs are driven by setEnvironment(). These are
-  // occasional one-shot cues layered on top, never required for the radio.
-  if (env.radio.strength <= 2 && Math.random() < 0.22) playEffect("radio-strength");
-  if (env.radio.stutter && Math.random() < 0.22) playEffect("stutters");
-  if (env.hazards.length && Math.random() < 0.3) {
-    playEffect(env.hazards[Math.floor(Math.random() * env.hazards.length)]);
-  }
+function soundLabel(id) {
+  const key = `sound.${id}`;
+  return t(key) === key ? humanizeKey(id) : t(key);
 }
 
-function environmentBits(env) {
-  if (!env) return [];
+/** Short words for the collar chip; the default analog channel adds nothing. */
+function environmentBits(scape) {
+  if (!scape || isDefaultSoundscape(scape)) return [];
   const bits = [];
-  if (env.weather === "rain") bits.push(t("env.chip.rain"));
-  for (const hazard of env.hazards) bits.push(hazardLabel(hazard));
-  if (env.radio.static) bits.push(t("env.chip.static"));
-  if (env.radio.stutter) bits.push(t("env.chip.stutter"));
-  if (env.radio.strength < 4) bits.push(t("env.chip.signal", { n: env.radio.strength }));
+  if (scape.weather !== "clear") bits.push(t(`weather.${scape.weather}`));
+  const seen = new Set();
+  for (const s of [...scape.ambience, ...scape.events]) {
+    if (s.sound === "rain" || s.sound === "heavy-rain" || s.sound === "wind") continue;
+    if (!seen.has(s.sound)) bits.push(soundLabel(s.sound));
+    seen.add(s.sound);
+  }
+  const r = scape.radio;
+  if (r.static !== "none") bits.push(t("env.chip.static"));
+  if (r.stutter !== "none") bits.push(t("env.chip.stutter"));
+  if (r.fading) bits.push(t("env.chip.fading"));
+  if (r.strength < 4) bits.push(t("env.chip.signal", { n: r.strength }));
   return bits;
-}
-
-function hazardLabel(hazard) {
-  const key = `env.hazard.${String(hazard).toLowerCase()}`;
-  const text = t(key);
-  return text === key ? humanizeKey(hazard) : text;
 }
 
 function renderEnvChip() {
   const chip = $("envChip");
   if (!chip) return;
   const bits = environmentBits(state.environment);
-  chip.textContent = bits.join(" · ");
+  // The collar names the four loudest facts; the Brief panel has the full list.
+  const shown = bits.length > 4 ? [...bits.slice(0, 4), `+${bits.length - 4}`] : bits;
+  chip.textContent = shown.join(" · ");
+  chip.title = bits.join(", ");
   chip.classList.toggle("hidden", !bits.length);
 }
 
@@ -1406,25 +1388,22 @@ function variablesHtml(variables, label = t("packet.title"), note = "") {
     </section>`;
 }
 
-function environmentHtml(env, label = t("brief.conditions")) {
-  const normalized = normalizeEnvironment(env || {});
-  const meaningful =
-    normalized.weather === "rain" ||
-    normalized.hazards.length > 0 ||
-    normalized.radio.static ||
-    normalized.radio.stutter ||
-    normalized.radio.strength < 4;
-  if (!meaningful) return "";
+function environmentHtml(env, label = t("brief.conditions"), { sample = false } = {}) {
+  const scape = normalizeEnvironment(env || {});
+  if (isDefaultSoundscape(scape)) return "";
 
-  const rows = [
-    [t("env.weather"), t(normalized.weather === "rain" ? "env.rain" : "env.clear")],
-  ];
-  if (normalized.hazards.length) {
-    rows.push([t("env.hazards"), normalized.hazards.map(hazardLabel).join(", ")]);
-  }
-  const radio = [t("env.signal", { n: normalized.radio.strength })];
-  if (normalized.radio.static) radio.push(t("env.static"));
-  if (normalized.radio.stutter) radio.push(t("env.stutter"));
+  const list = (items) => [...new Set(items.map((s) => soundLabel(s.sound)))].join(", ");
+  const around = [...scape.ambience, ...scape.events].filter((s) => s.on === "local");
+  const overNet = [...scape.ambience, ...scape.events].filter((s) => s.on === "net");
+  const r = scape.radio;
+
+  const rows = [[t("env.weather"), t(`weather.${scape.weather}`)]];
+  if (around.length) rows.push([t("env.around"), list(around)]);
+  if (overNet.length) rows.push([t("env.overNet"), list(overNet)]);
+  const radio = [t("env.signal", { n: r.strength })];
+  if (r.static !== "none") radio.push(t(`env.static.${r.static}`));
+  if (r.stutter !== "none") radio.push(t(`env.stutter.${r.stutter}`));
+  if (r.fading) radio.push(t("env.fading"));
   rows.push([t("env.radio"), radio.join(", ")]);
 
   return `<section class="section">
@@ -1439,7 +1418,29 @@ function environmentHtml(env, label = t("brief.conditions")) {
           )
           .join("")}
       </div>
+      ${
+        sample
+          ? `<button type="button" class="btn sample" id="sampleBtn">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" /><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /></svg>
+              <span>${esc(t("brief.sample"))}</span>
+            </button>`
+          : ""
+      }
     </section>`;
+}
+
+/** Briefing "Play sample": nine seconds of the mission's sound, then quiet. */
+async function playSample(button) {
+  if (!state.mission || button.disabled) return;
+  button.disabled = true;
+  button.querySelector("span").textContent = t("brief.sampling");
+  try {
+    const mod = await loadEffects();
+    await (mod?.preview || effectsApi()?.preview)?.(state.mission.environment, 9);
+  } finally {
+    button.disabled = false;
+    button.querySelector("span").textContent = t("brief.sample");
+  }
 }
 
 function prowordsHtml() {
@@ -1532,7 +1533,7 @@ function renderBriefing() {
       ${expectHtml()}
       ${examplesHtml()}
       ${planHtml()}
-      ${environmentHtml(m.environment)}
+      ${environmentHtml(m.environment, t("brief.conditions"), { sample: true })}
 
       <section class="section">
         <h2>${esc(t("brief.mode"))}</h2>
@@ -1559,6 +1560,9 @@ function renderBriefing() {
 
   const start = $("startBtn");
   if (start) start.onclick = () => startSession();
+
+  const sample = $("sampleBtn");
+  if (sample) sample.onclick = () => playSample(sample);
 }
 
 /** The mission's position, written like a sheet's margin reference. */
@@ -1895,7 +1899,6 @@ async function sendTurn({ text = "", audioBase64 = null, silent = false } = {}) 
       if (listed) listed.done = true;
     }
 
-    effectsForTurn();
     if (state.dashboardOpen) renderDashboard({ preserveScroll: true });
 
     if (data.debrief && (!data.failed || data.restartRequired)) {
@@ -2236,6 +2239,11 @@ function buildDashboardHtml() {
         <input id="vol" type="range" min="0" max="1" step="0.01"
                value="${localStorage.getItem("pb-vol") || 0.85}">
       </div>
+      <label class="lbl" for="bgVol">${esc(t("radio.background"))}</label>
+      <div class="volrow">
+        <input id="bgVol" type="range" min="0" max="1" step="0.01"
+               value="${localStorage.getItem("pb-bg") ?? 0.8}">
+      </div>
     </section>`;
 }
 
@@ -2249,6 +2257,10 @@ function renderDashboard({ preserveScroll = false } = {}) {
 
   const voice = $("dashVoice");
   if (voice) voice.onchange = () => setVoicePreset(voice.value);
+
+  const bgVol = $("bgVol");
+  if (bgVol)
+    bgVol.oninput = () => effectsApi()?.setBackgroundVolume?.(Number(bgVol.value));
 
   const vol = $("vol");
   if (vol) {
@@ -2384,7 +2396,7 @@ function backToMissions() {
   state.restartRequired = false;
   state.locked = false;
   state.environment = null;
-  applyEnvironment({});
+  silenceEffects();
   closeTypeForm();
   ensureMap();
   show("viewMissions");
