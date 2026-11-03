@@ -27,7 +27,8 @@ in character — through the same radio.
 - **Instructions while you talk.** The in-mission BRIEF panel is non-modal:
   push-to-talk and typed transmissions stay live while it is open.
 - **Field conditions.** Rain, fire, explosions, weak signal, static and stutter,
-  mixed in the browser. Starter missions are always clean.
+  mixed in the browser. Every net has an analog channel by default (hiss, crackle, squelch,
+  the odd drop-out); missions add ambience and firing from a sound catalogue.
 - **Operator voice presets.** Calm male, tense female, field radio, drill
   instructor — saved on the device and applied server-side.
 - **Your own callsign.** Set it once in letters (`JR`, `J R`) and it is spoken
@@ -165,7 +166,7 @@ missions/<id>.json
   modes           standard | tutorial.steps[] | master rules
   missionPlan     ordered steps, some marked as checkpoints
   variables       every {{placeholder}} used anywhere in the file
-  environment     weather, hazards[], radio strength/stutter/static
+  environment     sound preset, weather, radio channel, ambience[], events[]
   voicePresets    which operator voices the mission allows
   base            callsigns, net, ground truth, player packet
 
@@ -200,7 +201,8 @@ public/                       map, missions, briefing, radio UI, audio DSP
 public/map.js                 pan/zoom camera, multi-pack pins, pack expansion, grid margin
 public/i18n.js                interface strings, English and Latvian
 public/assets/, public/fonts/ handset illustration, Barlow Condensed
-public/effects.js             rain, fire, bombs, weak signal, static, stutter
+public/soundscape.js          sound catalogue: presets, ambience, events, radio channel
+public/effects.js             Web Audio renderer for a soundscape, plus the rain/fire overlay
 public/geo/baltics.json       Latvia + neighbours (built by scripts/build-geo.mjs)
 bin/whisper/                  whisper.cpp v1.7.6 (prebuilt, BLAS)
 models/ggml-base.en.bin       speech recognition model
@@ -237,9 +239,10 @@ scripts/shot.mjs              phone-sized screenshots over the DevTools protocol
   `map` point. It appears on the map automatically.
 - Voice presets are resolved server-side (`VOICE_PRESETS` in `server/lib/tts.mjs`)
   and applied to both Edge TTS and the SAPI fallback.
-- Environment effects are browser-side: `public/effects.js` owns rain, fire,
-  explosions, weak signal, static and stutter. Starter missions declare a clear
-  environment, so they stay silent.
+- Sound is described per mission in `environment` (presets, ambience, events,
+  radio channel) against the catalogue in `public/soundscape.js`, and rendered
+  by `public/effects.js` with Web Audio; nothing is downloaded. See section 8
+  of `docs/MISSION_BUILDER.md`.
 - The map geometry is generated, not hand-drawn: `npm run geo` downloads
   Natural Earth country outlines, lakes, rivers and populated places, clips them
   to the Baltic box and writes `public/geo/baltics.json`. Close zooms show the

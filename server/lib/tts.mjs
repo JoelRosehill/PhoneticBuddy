@@ -225,8 +225,11 @@ export function normalizeEnvironment(environment) {
     strength = radioRaw;
   } else if (radioRaw && typeof radioRaw === "object") {
     strength = radioRaw.strength ?? radioRaw.signal ?? 1;
-    stutter = Boolean(radioRaw.stutter ?? radioRaw.stutters);
-    staticNoise = Boolean(radioRaw.static ?? radioRaw.staticNoise ?? radioRaw.noise);
+    // Only a broken link stutters the spoken text; light is audio-only.
+    stutter = radioRaw.stutter === true || radioRaw.stutter === "heavy";
+    staticNoise =
+      Boolean(radioRaw.static ?? radioRaw.staticNoise ?? radioRaw.noise) &&
+      radioRaw.static !== "none";
   }
 
   if (raw.strength !== undefined) strength = raw.strength;

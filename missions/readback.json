@@ -160,12 +160,9 @@
   ],
 
   "environment": {
-    "weather": "clear",
-    "hazards": [],
+    "preset": "quiet",
     "radio": {
-      "strength": 5,
-      "stutter": false,
-      "static": false
+      "strength": 5
     }
   },
 

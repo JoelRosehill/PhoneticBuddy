@@ -1401,6 +1401,25 @@ details[open] > summary .more {
   color: var(--ink-2);
 }
 
+.btn.sample {
+  margin-top: 12px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.btn.sample svg {
+  width: 20px;
+  height: 20px;
+}
+.btn.sample:disabled {
+  opacity: 0.6;
+}
+.volrow + .lbl {
+  margin-top: 14px;
+}
+
 .voiceselect {
   width: 100%;
   min-height: 46px;

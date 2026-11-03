@@ -30,8 +30,8 @@ needs.
    the model reply, an explanation, and a one-line hint.
 7. **Set modes.** `standard` is the normal run. `master` uses the strict format
    and restarts on a failure.
-8. **Set the environment.** Weather, hazards, radio strength, stutter, static.
-   Starter missions are always clear and clean.
+8. **Set the environment.** Pick a sound preset, then weather, radio and any
+   extra ambience or events (section 8). Press **Play sample** in the briefing.
 9. **Pick voice presets.** Offer the four presets so the player can choose the
    operator's manner.
 10. **Fill the runtime block.** `base` and `variants` are still required by the
@@ -93,9 +93,8 @@ needs.
     }
   ],
   "environment": {
-    "weather": "clear",
-    "hazards": [],
-    "radio": { "strength": 5, "stutter": false, "static": false }
+    "preset": "forest-patrol",
+    "weather": "clear"
   },
   "voicePresets": ["calm-male", "tense-female", "field-radio", "drill-instructor"],
 
@@ -365,54 +364,137 @@ Builder rules:
 
 ---
 
-## 8. Environment
+## 8. Environment and sound
 
-`environment` describes the scene and the radio link. It changes what the player
-hears, never what the player says.
+`environment` is what the player hears: the radio channel, the scene around
+them, and the scene behind the operator's voice. It changes what the player
+hears, never what the player says. The catalogue and the rules live in one
+file, `public/soundscape.js`; the browser renders it (`public/effects.js`) and
+the server validates it and tells the operator about it.
+
+Start from a preset and change only what the mission needs:
 
 ```json
 "environment": {
-  "weather": "clear",
-  "hazards": [],
-  "radio": { "strength": 5, "stutter": false, "static": false }
+  "preset": "forest-patrol",
+  "weather": "clear"
 }
 ```
 
-| Key | Values | Meaning |
-| --- | --- | --- |
-| `weather` | `clear` \| `rain` | Rain adds a rain bed and reduces intelligibility at low radio strength. |
-| `hazards` | array of `fire`, `bombs` | Fire adds crackle; bombs add distant explosions and occasional ducking. |
-| `radio.strength` | 1-5 integer | 5 is a clean link. 1 is barely usable. |
-| `radio.stutter` | boolean | Occasional clipped words or repeated syllables. |
-| `radio.static` | boolean | Continuous band-limited noise over speech. |
+A heavier scene, every field optional:
+
+```json
+"environment": {
+  "preset": ["weak-net", "artillery-zone"],
+  "weather": "rain",
+  "radio": { "strength": 2, "stutter": "heavy", "static": "heavy", "fading": true },
+  "ambience": [{ "sound": "rain", "level": 0.8 }, { "sound": "fire", "level": 0.7 }],
+  "events": [
+    { "sound": "mortar", "rate": "occasional", "distance": "mid" },
+    { "sound": "burst", "rate": "rare", "distance": "distant" }
+  ]
+}
+```
+
+Presets apply in the order listed, then the mission's own fields go on top. An
+entry for a sound that a preset already placed replaces the preset's entry, so
+`{ "sound": "gunfire", "rate": "rare" }` turns a preset's frequent gunfire down.
+
+### The radio channel
+
+Every mission gets an **analog channel** by default: a faint hiss, the odd
+crackle, a squelch rush when the operator keys and a tail when he lets go, and
+now and then a short drop-out in a transmission. Set `"analog": false` only
+for a clean digital net.
+
+| Key | Values | Default | Meaning |
+| --- | --- | --- | --- |
+| `radio.strength` | 1-5 | 5 | Readability. Lower is duller, quieter and hissier. |
+| `radio.stutter` | `none` `light` `heavy` | `none` | Drop-outs beyond the analog default. `heavy` also breaks up the spoken words. |
+| `radio.static` | `none` `light` `heavy` | `none` | Noise on the channel, louder while receiving. |
+| `radio.fading` | boolean | false | Bad reception: the signal swells and sinks during a transmission. |
+| `radio.analog` | boolean | true | The default channel character described above. |
+
+`true` and `false` from older mission files still work: `true` means `heavy`.
+
+### Ambience: continuous sounds
+
+`ambience` is a list of sound names, or objects `{ "sound", "level", "on" }`.
+`level` is 0 to 1 (default 0.6).
+
+| Sound | What it is |
+| --- | --- |
+| `rain` | Steady rain. Also added by `"weather": "rain"`. |
+| `heavy-rain` | A downpour. Added by `"weather": "storm"`. |
+| `wind` | Gusting wind in trees. Added by `"weather": "wind"` and, softly, `"snow"`. |
+| `fire` | A fire burning close by, with crackle. |
+| `engine` | An idling vehicle engine. |
+| `rotor` | A helicopter's rotor beat. |
+
+### Events: sounds that recur
+
+`events` is a list of sound names, or objects
+`{ "sound", "rate", "distance", "level", "on" }`. Each one repeats at a random
+interval: `rare` (about every 30-55 s), `occasional` (11-26 s, the default) or
+`frequent` (4-10 s), or give exact seconds with `"every": [min, max]`.
+`distance` is `near`, `mid` (default) or `distant`: farther is quieter, duller
+and has more echo. Near blasts flash the screen.
+
+| Sound | What it is |
+| --- | --- |
+| `gunfire` | One to three rifle shots. |
+| `burst` | An automatic burst, five to eleven rounds. |
+| `suppressed` | Suppressed shots: a muffled pop and the bolt cycling. |
+| `artillery` | A shell landing. |
+| `mortar` | A mortar round: incoming whistle when not distant, then the impact. |
+| `explosion` | A large blast with debris. |
+| `thunder` | Lightning and a rolling rumble. Added by `"weather": "storm"`. |
+
+### Where a sound is heard: `on`
+
+- `"local"` (default): around the player. Always audible.
+- `"net"`: around the operator. Heard only through the radio, under his voice
+  and only while he transmits. Use it for a far station that is in contact.
+
+### Presets
+
+| Preset | Gives you |
+| --- | --- |
+| `quiet` | The analog channel only. |
+| `forest-patrol` | Wind in the trees. |
+| `rain-patrol` | Rain, strength 4, light static. |
+| `storm` | Heavy rain, gusting wind, thunder; strength 3, heavy static, light stutter. |
+| `contact` | Rifle fire and automatic bursts at mid range. |
+| `suppressed-raid` | Suppressed shots close by. |
+| `artillery-zone` | Distant artillery and mid-range mortars. |
+| `weak-net` | Strength 2, heavy stutter and static, fading. |
+| `vehicle` | An idling engine. |
+| `operator-under-fire` | Bursts and explosions on the operator's side, heard over the net. |
+
+To add a sound, add it to `BEDS` or `EVENTS` in `public/soundscape.js` and give
+it a builder in `public/effects.js` (`BED_BUILDERS` or `EVENT_PLAYERS`) and a
+label in `public/i18n.js` (`sound.<id>`). A new preset needs only an entry in
+`PRESETS`.
 
 ### Rules
 
-- **Starter missions are always clean:** `weather: "clear"`, `hazards: []`,
-  `radio.strength: 5`, `stutter: false`, `static: false`.
-- **Hazards are atmosphere, not prompts.** Never write a mission where the
-  player must react to a fire sound or an explosion. The only reactions in a
-  radio mission are radio transmissions.
+- **Starter missions keep the default channel.** Add atmosphere that matches
+  the prose (wind on a wooded ridge), never fire, events or a weak link.
+- **Sound is atmosphere, not a prompt.** Never write a mission where the player
+  must react to a gunshot or an explosion with anything but a radio
+  transmission. The operator is told what both sides can hear and may mention
+  it in role.
 - **Match the setting.** `environment.weather` must match the weather phrase in
-  `base.fixed_details.weather`. Do not generate weather per run in a mission
-  whose environment is fixed; the audio and the prose would disagree.
-- **Give the player a way out.** Any mission with `stutter` or `static` must
-  teach `SAY AGAIN` in the briefing, in an example, and in a tutorial step.
-- **Do not stack every effect at maximum.** Strength 2 plus stutter plus static
-  plus rain plus both hazards is the demonstration case, not the default for
-  every later mission. Start new packs at strength 4 and add one effect at a
-  time.
-
-Presets to copy:
-
-| Scene | `weather` | `hazards` | `strength` | `stutter` | `static` |
-| --- | --- | --- | --- | --- | --- |
-| Starter training net | `clear` | `[]` | 5 | false | false |
-| Night patrol | `clear` | `[]` | 4 | true | false |
-| Rain and bad ground | `rain` | `[]` | 3 | false | true |
-| Under contact (demo) | `rain` | `["fire","bombs"]` | 2 | true | true |
-
-`missions/field-conditions.json` is the worked example of the last row.
+  `base.fixed_details.weather`; the audio and the prose must agree.
+- **Give the player a way out.** Any mission with `stutter`, `static` or
+  `fading` must teach `SAY AGAIN` in the briefing, in an example and in a
+  tutorial step.
+- **Do not stack everything.** `weak-net` plus `artillery-zone` plus rain and
+  fire is the demonstration case (`missions/field-conditions.json`). Start new
+  packs at strength 4 and add one effect at a time.
+- **Listen before you ship.** The briefing's **Play sample** button plays nine
+  seconds of the mission's sound: every event once and one received burst.
+  `npm test` rejects unknown presets, sounds, rates and distances.
 
 ---
 
@@ -524,10 +606,11 @@ Run before committing:
 - [ ] Every `{{placeholder}}` in the file has an entry in `variables` and a
       source that resolves in both variants.
 - [ ] `missionPlan` has unique ids and boolean `checkpoint` values.
-- [ ] Starter missions use `weather: "clear"`, `hazards: []`,
-      `radio.strength: 5`, `stutter: false`, `static: false`.
-- [ ] Any mission with `stutter` or `static` teaches `SAY AGAIN` three times:
-      briefing, example, tutorial.
+- [ ] Starter missions keep the default radio channel: no events, no fire,
+      no stutter, static or fading.
+- [ ] Any mission with `stutter`, `static` or `fading` teaches `SAY AGAIN`
+      three times: briefing, example, tutorial.
+- [ ] The briefing's **Play sample** sounds like the scene in the prose.
 - [ ] `environment.weather` matches `base.fixed_details.weather`.
 - [ ] `modes.master.strictFormat` is exactly
       `"CALLSIGN + PROWORD + READBACK"`.
@@ -536,7 +619,8 @@ Run before committing:
       `live.fields` with a supported type or in `fixed_details`.
 - [ ] No `OVER AND OUT` appears in a model reply, and `OUT` is never answered.
 
-A structural check with Node. Run it from the project root in PowerShell; the
+`npm test` validates every mission's `environment` against the sound
+catalogue. A structural check of the rest with Node. Run it from the project root in PowerShell; the
 single-quoted here-string keeps the JavaScript quotes intact:
 
 ```powershell
@@ -555,10 +639,6 @@ for (const file of fs.readdirSync("missions").filter(f => f.endsWith(".json"))) 
     throw new Error(file + ": incomplete tutorial step");
   if (m.modes.master.strictFormat !== "CALLSIGN + PROWORD + READBACK")
     throw new Error(file + ": wrong strictFormat");
-  if (m.category === "starter" && (m.environment.weather !== "clear" ||
-      m.environment.hazards.length || m.environment.radio.strength !== 5 ||
-      m.environment.radio.stutter || m.environment.radio.static))
-    throw new Error(file + ": starter mission with effects enabled");
   console.log("ok " + file);
 }
 '@ | node --input-type=module
