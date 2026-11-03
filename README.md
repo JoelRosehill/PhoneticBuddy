@@ -42,6 +42,26 @@ in character — through the same radio.
 | 3 | Readback & Message Handling | Starter | MESSAGE/SEND, full readback, ROGER vs WILCO |
 | 101 | Field Conditions & Fire Mission | Field conditions | contact report, fire mission, working a weak net |
 
+## Setup
+
+Needs Node 24 on Windows (speech uses `whisper-cli.exe` and SAPI).
+
+```powershell
+npm install
+copy .env.example .env      # then fill in DEEPSEEK_API_KEY and PUBLIC_HOST
+```
+
+The speech binaries and model are too large for git and are gitignored:
+
+- `bin/whisper/Release/`: whisper.cpp v1.7.6, the prebuilt Windows BLAS build
+  (`whisper-blas-bin-x64.zip` from the whisper.cpp GitHub releases).
+- `models/ggml-base.en.bin`: the `base.en` model from the whisper.cpp model
+  downloads on Hugging Face.
+
+`WHISPER_BIN` and `WHISPER_MODEL` in `.env` point elsewhere if you keep them
+outside the project. Without them the server still runs; typed transmissions
+work and `/api/health` reports `stt: false`.
+
 ## Run it
 
 ```powershell
@@ -109,6 +129,9 @@ Measured on this machine: STT ~1.0 s, LLM ~1.2 s, TTS ~0.5 s once warm.
 ## Checks
 
 ```powershell
+npm run check           # lint + format check + unit tests, no server needed
+npm test                # unit tests only (test/*.test.mjs)
+npm run format          # apply Prettier
 npm run eval            # operator prompt regression (14 scripted turns)
 node scripts/merge-check.mjs   # catalogue, tutorial walkthrough, master fail+restart, audio
 node scripts/touch-test.mjs    # real touch: pack tap, mission tap, drag
@@ -150,6 +173,8 @@ server/lib/prompt.mjs         loads the role spec, builds the scenario block
 server/lib/deepseek.mjs       chat completions + debrief generation
 server/lib/tts.mjs            Edge neural voices, cached, SAPI fallback
 server/lib/stt.mjs            whisper.cpp wrapper + radio transcript normaliser
+server/lib/rate-limit.mjs     per-IP limiter on the routes that spend credit
+test/                         unit tests (node:test), run by npm test
 server/lib/sessions.mjs       session state, protocol metrics, scoring
 prompts/radio-operator.md     THE ROLE SPEC — the actual product
 missions/*.json               base situation + drill/live variants + map point
@@ -207,7 +232,10 @@ scripts/shot.mjs              phone-sized screenshots over the DevTools protocol
 ## Known caveats
 
 - **The site is public and open.** Anyone with the URL can use it and spend
-  DeepSeek credit. Add a passcode before sharing it anywhere.
+  DeepSeek credit. Each client IP is capped at `RATE_LIMIT_PER_MIN` costly
+  requests (default 40) and the server holds at most `MAX_SESSIONS` sessions,
+  but that limits abuse rather than preventing it. Add a passcode before
+  sharing it anywhere.
 - **Home Wi-Fi may not reach it.** The ZTE router answers its own WAN IP on 443
   from inside the LAN, so hairpin NAT shows its certificate instead. From
   cellular (or anywhere outside) the URL works correctly.

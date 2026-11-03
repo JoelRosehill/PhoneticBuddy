@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node --env-file=.env server/index.mjs",
     "dev": "node --env-file=.env --watch server/index.mjs",
-    "test": "node --test test/",
+    "test": "node --test \"test/**/*.test.mjs\"",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
