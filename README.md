@@ -61,12 +61,34 @@ The speech binaries and model are too large for git and are gitignored:
 
 - `bin/whisper/Release/`: whisper.cpp v1.7.6, the prebuilt Windows BLAS build
   (`whisper-blas-bin-x64.zip` from the whisper.cpp GitHub releases).
-- `models/ggml-base.en.bin`: the `base.en` model from the whisper.cpp model
-  downloads on Hugging Face.
+- `models/`: a whisper.cpp model from `huggingface.co/ggerganov/whisper.cpp`.
+  `ggml-small.en-q5_1.bin` (181 MiB) is recommended: it hears accented,
+  natural-speed speech far better than `ggml-base.en.bin` (148 MiB), at about
+  two to three seconds a turn. The server uses the best one it finds, in this
+  order: `ggml-small.en.bin`, `ggml-small.en-q5_1.bin`, `ggml-base.en.bin`.
+  `/api/health` reports which as `sttModel`.
 
 `WHISPER_BIN` and `WHISPER_MODEL` in `.env` point elsewhere if you keep them
 outside the project. Without them the server still runs; typed transmissions
 work and `/api/health` reports `stt: false`.
+
+### How speech becomes text
+
+1. The browser sends your recorded audio. Its own dictation is not used when
+   the server has a model: it is generic English and hears "Bro 21".
+2. A clip with no speech clearly above its noise floor is dropped before it
+   reaches whisper (silence becomes "YOU" otherwise), and so are the phrases
+   whisper invents for silence.
+3. Whisper runs with a prompt naming this net's callsigns.
+4. `server/lib/radiotext.mjs` corrects what is left by sound and position:
+   after THIS IS, I SPELL, I AUTHENTICATE or GRID only a NATO or digit word
+   can stand, so an unknown word there becomes the one it sounds most like
+   (JULIOUS to JULIETT). Words elsewhere are left alone.
+
+`node scripts/stt-confusions.mjs` checks step 4 on hundreds of plausible
+mishearings; `node scripts/stt-bench.mjs` measures whisper itself;
+`node scripts/stt-gate-check.mjs` checks the silence gate. Each spoken turn logs
+what was heard and what it was corrected to in `logs/sessions.jsonl`.
 
 ## Run it
 
@@ -148,7 +170,7 @@ mic (PTT) -> WAV 16k -> /api/turn -> whisper.cpp -> DeepSeek -> Edge TTS
           -> browser DSP (300-3000 Hz bandpass, soft clip, noise bed, squelch)
 ```
 
-Measured on this machine: STT ~1.0 s, LLM ~1.2 s, TTS ~0.5 s once warm.
+Measured on this machine: STT ~3 s with the small model (~1 s with base.en), LLM ~1.4 s, TTS ~0.5–1.7 s once warm. On the synthetic benchmark the small model leaves 0.3% word errors after correction against 7.7% for base.en under harsh conditions; set WHISPER_MODEL to the base file if speed matters more.
 
 ## Checks
 
@@ -213,7 +235,7 @@ public/soundscape.js          sound catalogue: presets, ambience, events, radio 
 public/effects.js             Web Audio renderer for a soundscape, plus the rain/fire overlay
 public/geo/baltics.json       Latvia + neighbours (built by scripts/build-geo.mjs)
 bin/whisper/                  whisper.cpp v1.7.6 (prebuilt, BLAS)
-models/ggml-base.en.bin       speech recognition model
+models/                       speech recognition models (small.en preferred)
 scripts/eval-prompt.mjs       asserts the operator never drifts into chatbot mode
 scripts/build-geo.mjs         rebuilds the map geometry from Natural Earth
 scripts/turn-probe.mjs        manual multi-turn probe

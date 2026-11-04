@@ -202,6 +202,9 @@ const ALIASES = {
   SAND: "SEND",
   SENT: "SEND",
   OFFENTICATE: "AUTHENTICATE",
+  OFTENICATE: "AUTHENTICATE",
+  OFTENTICATE: "AUTHENTICATE",
+  AUTHENTICKATE: "AUTHENTICATE",
   OTHENTICATE: "AUTHENTICATE",
   SPELLED: "SPELL",
   SPELT: "SPELL",
@@ -339,6 +342,144 @@ function matchCost(said, target) {
   return d[m][n];
 }
 
+/* ------------------------------------------------------------ sound-alikes */
+
+/** Consonants that are easy to confuse collapse to one class (D/T, B/P, G/K...). */
+const SOUND_CLASS = { B: "P", D: "T", G: "K", C: "K", Q: "K", Z: "S", V: "F", M: "N" };
+
+/**
+ * A rough spelling-independent shape of a word: its consonants in order, with
+ * sound-alike consonants merged and vowels dropped. JULIOUS and JULIETT come
+ * out as JLS and JLT, one step apart.
+ */
+export function soundSkeleton(word) {
+  let s = String(word)
+    .toUpperCase()
+    .replace(/[^A-Z]/g, "")
+    .replace(/PH/g, "F")
+    .replace(/CK/g, "K")
+    .replace(/QU/g, "K")
+    .replace(/^KN/, "N")
+    .replace(/^WR/, "R")
+    .replace(/C(?=[EIY])/g, "S")
+    .replace(/X/g, "KS")
+    .replace(/TH/g, "T")
+    .replace(/SH/g, "X")
+    .replace(/GH/g, "");
+  if (!s) return "";
+  s = (/[AEIOU]/.test(s[0]) ? "A" : s[0]) + s.slice(1).replace(/[AEIOUYHW]/g, "");
+  return [...s]
+    .map((c) => SOUND_CLASS[c] || c)
+    .join("")
+    .replace(/(.)\1+/g, "$1");
+}
+
+/** How alike two words sound, 0 to 1: consonant shape first, spelling second. */
+export function soundSimilarity(a, b) {
+  const x = String(a).toUpperCase();
+  const y = String(b).toUpperCase();
+  if (x === y) return 1;
+  return 0.55 * similarity(soundSkeleton(x), soundSkeleton(y)) + 0.45 * similarity(x, y);
+}
+
+const LEXICON = [...NATO, ...DIGITS];
+
+/**
+ * The NATO or digit word a token most likely was, or null. It has to be
+ * clearly the best candidate, not merely a candidate.
+ */
+export function nearestLexiconWord(token, { min = 0.58, margin = 0.08 } = {}) {
+  const ranked = LEXICON.map((word) => ({
+    word,
+    score: soundSimilarity(token, word),
+  })).sort((p, q) => q.score - p.score);
+  const [best, second] = ranked;
+  return best.score >= min && best.score - (second?.score ?? 0) >= margin
+    ? best.word
+    : null;
+}
+
+/** Words that introduce a run of NATO or digit words. */
+const RUN_LEADS = new Set([
+  "SPELL",
+  "AUTHENTICATE",
+  "GRID",
+  "STRENGTH",
+  "FREQUENCY",
+  "TIME",
+  "ADD",
+  "DROP",
+  "LEFT",
+  "RIGHT",
+  "AT",
+]);
+
+/**
+ * Where only a NATO or digit word can stand: the stations around THIS IS,
+ * the figures after GRID or I SPELL, and the words next to a NATO word. An
+ * unknown word there is a misheard NATO or digit word, so it is replaced by
+ * the one it sounds most like. Anything already in the vocabulary, or that
+ * sounds like nothing in particular, is left alone.
+ */
+export function snapRunWords(items, isKnown, { called = 3, own = 3 } = {}) {
+  const slots = new Set();
+
+  const k = items.findIndex((it, i) => it.w === "THIS" && items[i + 1]?.w === "IS");
+  if (k >= 0) {
+    // The called station ends where THIS IS begins, and our own callsign is
+    // exactly as long as the callsign we hold on this net: nothing beyond
+    // that is a callsign (COPY THAT, SORRY, ...).
+    for (let i = Math.max(0, k - called); i < k; i++) slots.add(i);
+    for (let i = k + 2; i < Math.min(items.length, k + 2 + own); i++) slots.add(i);
+  }
+
+  items.forEach((it, i) => {
+    if (!RUN_LEADS.has(it.w)) return;
+    for (let j = i + 1; j < Math.min(items.length, i + 9); j++) {
+      const w = items[j].w;
+      // A run ends at the first ordinary word: OVER, ON, MY, ...
+      if (isKnown(w) && !NATO.includes(w) && !DIGITS.includes(w) && !CONTEXT_DIGITS[w])
+        break;
+      slots.add(j);
+    }
+  });
+
+  // Carry each word's slot flag with it, so a join cannot shift later words
+  // onto the wrong flag.
+  const flagged = items.map((it, i) => ({
+    it,
+    slot: slots.has(i) ? "strong" : null,
+  }));
+  const out = [];
+  for (let i = 0; i < flagged.length; i++) {
+    const { it, slot } = flagged[i];
+    const next = flagged[i + 1];
+    if (
+      slot === "strong" &&
+      next?.slot === "strong" &&
+      !isKnown(it.w) &&
+      !isKnown(next.it.w)
+    ) {
+      const word = it.w + next.it.w;
+      const whole =
+        ALIASES[word] ||
+        (LEXICON.includes(word) ? word : nearestLexiconWord(word, { min: 0.8 }));
+      if (whole) {
+        out.push({ it: { w: whole, g: next.it.g }, slot: "strong" });
+        i += 1;
+        continue;
+      }
+    }
+    out.push({ it, slot });
+  }
+
+  return out.map(({ it, slot }) => {
+    if (!slot || isKnown(it.w) || CONTEXT_DIGITS[it.w] || it.w.length < 3) return it;
+    const snapped = nearestLexiconWord(it.w);
+    return snapped ? { ...it, w: snapped } : it;
+  });
+}
+
 /**
  * Correct one transcript.
  * @param {string} text      already upper-cased, digits already spoken as words
@@ -368,9 +509,28 @@ export function correctRadioText(text, { callsigns = [] } = {}) {
   }
 
   const vocab = new Set([...VOCAB, ...stations.flatMap((c) => c.said.split(" "))]);
+  const prowords = new Set(
+    PROWORDS.filter((w) => !NATO.includes(w) && !DIGITS.includes(w)),
+  );
   // Whisper sometimes runs the closing proword into the word before it:
   // "CHECKOVER" is CHECK OVER.
+  // A fused pair of radio words ("RADIOCHECK") is the two words.
+  const splitFused = (w) => {
+    if (vocab.has(w) || ALIASES[w] || w.length < 6) return null;
+    for (let i = 3; i <= w.length - 3; i++) {
+      if (vocab.has(w.slice(0, i)) && vocab.has(w.slice(i)))
+        return [w.slice(0, i), w.slice(i)];
+    }
+    return null;
+  };
   items = items.flatMap((item) => {
+    const fused = splitFused(item.w);
+    if (fused) {
+      return [
+        { w: fused[0], g: "" },
+        { w: fused[1], g: item.g },
+      ];
+    }
     const m = /^([A-Z]{2,})(OVER|OUT)$/.exec(item.w);
     return m && !vocab.has(item.w) && vocab.has(m[1])
       ? [
@@ -380,9 +540,21 @@ export function correctRadioText(text, { callsigns = [] } = {}) {
       : [item];
   });
   items = items.map(({ w, g }) => ({
-    w: ALIASES[w] || (vocab.has(w) || CONTEXT_DIGITS[w] ? w : nearestWord(w, vocab) || w),
+    // Near misses fold only onto prowords here: a NATO or digit word is only
+    // restored where one has to stand (snapRunWords), so VICTORY stays VICTORY.
+    w:
+      ALIASES[w] ||
+      (vocab.has(w) || CONTEXT_DIGITS[w] ? w : nearestWord(w, prowords) || w),
     g,
   }));
+
+  // Where only a NATO or digit word can stand, an unknown word is one of them.
+  // callsigns = [the station called, our own]: their lengths bound the slots.
+  const length = (c, fallback) => (c ? c.said.split(" ").length : fallback);
+  items = snapRunWords(items, (w) => vocab.has(w), {
+    called: length(stations[0], 3),
+    own: length(stations[1], 3),
+  });
 
   // Ordinary words become digits when they sit among figures. Repeat so
   // "TO FOR SIX" resolves left to right.

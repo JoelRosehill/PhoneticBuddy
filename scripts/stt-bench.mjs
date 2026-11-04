@@ -1,13 +1,19 @@
 /**
- * Speech-recognition benchmark for the radio vocabulary. Speaks each phrase
- * the way a trainee says it (Windows SAPI voices, two speeds, light noise),
- * runs whisper with and without the radio prompt, applies the radio
- * correction, and reports word error rate against the correct radio text.
+ * Speech-recognition benchmark for the radio vocabulary.
  *
- *   node scripts/stt-bench.mjs
+ * Phrases are spoken the way a trainee says them (Windows SAPI voices) under
+ * conditions that make a small model slip: normal and fast speech, a shifted
+ * voice speed as a stand-in for other speakers, and microphone noise. Each
+ * clip goes through whisper in several configurations, with and without the
+ * radio correction, and is scored by word error rate against the correct
+ * radio text.
  *
- * Synthetic speech is cleaner than a phone microphone, so treat the numbers
- * as a regression gate, not as field accuracy.
+ *   node scripts/stt-bench.mjs            # all configurations
+ *   node scripts/stt-bench.mjs --quick    # fewer clips
+ *   node scripts/stt-bench.mjs --grammar  # also try grammar-limited decoding (slow)
+ *
+ * Synthetic speech is cleaner than a real phone microphone and has no
+ * accent, so use the numbers to compare configurations, not as field accuracy.
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -22,39 +28,59 @@ if (!sttAvailable()) {
   console.error("whisper binary or model missing");
   process.exit(1);
 }
+const QUICK = process.argv.includes("--quick");
+// Grammar-limited decoding is five times slower and measured no better.
+const WITH_GRAMMAR = process.argv.includes("--grammar");
 
-const CALLSIGNS = ["BRAVO TOO WUN", "JULIETT ROMEO"];
+const CALLSIGNS = [
+  { said: "BRAVO TOO WUN", written: "BRAVO TWO ONE" },
+  { said: "JULIETT ROMEO", written: "JULIETT ROMEO" },
+];
 const CASES = [
   [
     "Bravo two one, this is Juliet Romeo, radio check, over.",
-    "BRAVO TOO WUN THIS IS JULIETT ROMEO RADIO CHECK OVER",
+    "BRAVO TWO ONE THIS IS JULIETT ROMEO RADIO CHECK OVER",
   ],
   [
     "Bravo two one, this is Juliet Romeo, I authenticate tango niner, over.",
-    "BRAVO TOO WUN THIS IS JULIETT ROMEO I AUTHENTICATE TANGO NINER OVER",
+    "BRAVO TWO ONE THIS IS JULIETT ROMEO I AUTHENTICATE TANGO NINER OVER",
   ],
   [
     "Bravo two one, this is Juliet Romeo, my location grid two four six one three seven, over.",
-    "BRAVO TOO WUN THIS IS JULIETT ROMEO MY LOCATION GRID TOO FOWER SIX WUN TREE SEVEN OVER",
+    "BRAVO TWO ONE THIS IS JULIETT ROMEO MY LOCATION GRID TOO FOWER SIX WUN TREE SEVEN OVER",
   ],
   ["I spell Juliet Romeo, over.", "I SPELL JULIETT ROMEO OVER"],
   [
     "Bravo two one, this is Juliet Romeo, send, over.",
-    "BRAVO TOO WUN THIS IS JULIETT ROMEO SEND OVER",
+    "BRAVO TWO ONE THIS IS JULIETT ROMEO SEND OVER",
   ],
   [
     "I read back, move to grid four two eight three six two, at zero six three zero zulu, on frequency two seven decimal five, over.",
     "I READ BACK MOVE TO GRID FOWER TOO AIT TREE SIX TOO AT ZERO SIX TREE ZERO ZULU ON FREQUENCY TOO SEVEN DAY-SEE-MAL FIFE OVER",
   ],
   [
-    "Bravo two one, this is Juliet Romeo, contact, over.",
-    "BRAVO TOO WUN THIS IS JULIETT ROMEO CONTACT OVER",
+    "Bravo two one, this is Juliet Romeo, contact report, enemy grid four two eight three six two, strength three, infantry in the open, over.",
+    "BRAVO TWO ONE THIS IS JULIETT ROMEO CONTACT REPORT ENEMY GRID FOWER TOO AIT TREE SIX TOO STRENGTH TREE INFANTRY IN THE OPEN OVER",
   ],
   ["Say again, over.", "SAY AGAIN OVER"],
 ];
 const VOICES = [
-  ["Microsoft David Desktop", 0],
-  ["Microsoft Zira Desktop", 2],
+  ["Microsoft David Desktop", "David"],
+  ["Microsoft Zira Desktop", "Zira"],
+];
+const CONDITIONS = [
+  { name: "normal", rate: 0, shift: 1, noise: 0.01 },
+  { name: "fast", rate: 3, shift: 1, noise: 0.01 },
+  { name: "other-voice+noise", rate: 1, shift: 1.12, noise: 0.03 },
+  { name: "harsh", rate: 3, shift: 1.2, noise: 0.06 },
+];
+const CONFIGS = [
+  { name: "plain", opts: () => ({}) },
+  {
+    name: "prompt",
+    opts: () => ({ prompt: radioPrompt(["BRAVO TOO WUN", "JULIETT ROMEO"]) }),
+  },
+  ...(WITH_GRAMMAR ? [{ name: "grammar", opts: () => ({ grammar: true }) }] : []),
 ];
 
 function parseWav(buf) {
@@ -71,18 +97,18 @@ function parseWav(buf) {
   return { fmt, data };
 }
 
-/** SAPI's 16-bit PCM, resampled to 16 kHz, with a little hiss like a real room. */
-function toWav16(raw) {
+/** 16-bit PCM at 16 kHz. `shift` plays the clip faster/slower, which also moves the pitch. */
+function toWav16(raw, { shift, noise }) {
   const { fmt, data } = parseWav(raw);
   const n = Math.floor(data.length / 2);
-  const ratio = fmt.rate / 16000;
+  const ratio = (fmt.rate / 16000) * shift;
   const len = Math.floor(n / ratio);
   const out = Buffer.alloc(44 + len * 2);
   for (let i = 0; i < len; i++) {
     const s = data.readInt16LE(Math.min(n - 1, Math.floor(i * ratio)) * 2) / 32768;
-    const noisy = s + (Math.random() * 2 - 1) * 0.01;
+    const v = s + (Math.random() * 2 - 1) * noise;
     out.writeInt16LE(
-      Math.max(-32768, Math.min(32767, Math.round(noisy * 32767))),
+      Math.max(-32768, Math.min(32767, Math.round(v * 32767))),
       44 + i * 2,
     );
   }
@@ -118,7 +144,7 @@ async function speak(text, voice, rate) {
   await run("powershell.exe", ["-NoProfile", "-Command", ps], { windowsHide: true });
   const raw = fs.readFileSync(file);
   fs.unlink(file, () => {});
-  return toWav16(raw);
+  return raw;
 }
 
 const words = (s) =>
@@ -149,32 +175,56 @@ function wer(heard, expected) {
   return d[a.length][b.length] / b.length;
 }
 
-const totals = { plain: 0, prompted: 0, corrected: 0, n: 0 };
-const prompt = radioPrompt(CALLSIGNS);
-for (const [voice, rate] of VOICES) {
-  for (const [said, expected] of CASES) {
-    const wav = await speak(said, voice, rate);
-    const plain = (await transcribe(wav)).text;
-    const prompted = (await transcribe(wav, { prompt })).text;
-    const corrected = correctRadioText(prompted, { callsigns: CALLSIGNS });
-    const scores = [
-      wer(plain, expected),
-      wer(prompted, expected),
-      wer(corrected, expected),
-    ];
-    totals.plain += scores[0];
-    totals.prompted += scores[1];
-    totals.corrected += scores[2];
-    totals.n += 1;
-    console.log(`\n${voice.split(" ")[1]} r${rate}  "${said}"`);
-    console.log(`  plain      ${(scores[0] * 100).toFixed(0).padStart(3)}%  ${plain}`);
-    console.log(`  prompted   ${(scores[1] * 100).toFixed(0).padStart(3)}%  ${prompted}`);
-    console.log(
-      `  corrected  ${(scores[2] * 100).toFixed(0).padStart(3)}%  ${corrected}`,
-    );
+const totals = Object.fromEntries(
+  CONFIGS.flatMap((c) => [[c.name, { raw: 0, fixed: 0, ms: 0, n: 0 }]]),
+);
+const byCondition = {};
+
+const cases = QUICK ? CASES.slice(0, 4) : CASES;
+for (const [voice, label] of VOICES) {
+  for (const [said, expected] of cases) {
+    const raw = await speak(said, voice, 0);
+    for (const cond of CONDITIONS) {
+      // Fast speech is a SAPI setting; the rest is applied to the samples.
+      const source = cond.rate ? await speak(said, voice, cond.rate) : raw;
+      const wav = toWav16(source, cond);
+      for (const config of CONFIGS) {
+        const out = await transcribe(wav, config.opts());
+        const fixed = correctRadioText(out.text, { callsigns: CALLSIGNS });
+        const t = totals[config.name];
+        const key = `${cond.name}|${config.name}`;
+        byCondition[key] ??= { raw: 0, fixed: 0, n: 0 };
+        const scores = [wer(out.text, expected), wer(fixed, expected)];
+        t.raw += scores[0];
+        t.fixed += scores[1];
+        t.ms += out.ms;
+        t.n += 1;
+        byCondition[key].raw += scores[0];
+        byCondition[key].fixed += scores[1];
+        byCondition[key].n += 1;
+        if (scores[1] > 0) {
+          console.log(`\n[${label} ${cond.name} ${config.name}] "${said}"`);
+          console.log(`  heard      ${out.text}`);
+          console.log(`  corrected  ${fixed}   (${(scores[1] * 100).toFixed(0)}%)`);
+        }
+      }
+    }
   }
 }
-const pct = (v) => `${((v / totals.n) * 100).toFixed(1)}%`;
-console.log(
-  `\nword error rate over ${totals.n} clips: plain ${pct(totals.plain)}, prompted ${pct(totals.prompted)}, prompted + corrected ${pct(totals.corrected)}`,
-);
+
+const pct = (v, n) => `${((v / n) * 100).toFixed(1)}%`;
+console.log("\nword error rate (lower is better), raw -> with radio correction");
+for (const c of CONFIGS) {
+  const t = totals[c.name];
+  console.log(
+    `  ${c.name.padEnd(8)} ${pct(t.raw, t.n).padStart(6)} -> ${pct(t.fixed, t.n).padStart(6)}   ${Math.round(t.ms / t.n)} ms per clip`,
+  );
+}
+console.log("\nby condition");
+for (const cond of CONDITIONS) {
+  const line = CONFIGS.map((c) => {
+    const x = byCondition[`${cond.name}|${c.name}`];
+    return `${c.name} ${pct(x.fixed, x.n)}`;
+  }).join("   ");
+  console.log(`  ${cond.name.padEnd(18)} ${line}`);
+}

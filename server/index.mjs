@@ -5,7 +5,13 @@ import crypto from "node:crypto";
 import { ROOT, systemPrompt, scenarioBlock } from "./lib/prompt.mjs";
 import { operatorTurn, debrief, deepseekConfigured } from "./lib/deepseek.mjs";
 import { synthesize, warmCache } from "./lib/tts.mjs";
-import { transcribe, sttAvailable, normaliseTranscript } from "./lib/stt.mjs";
+import {
+  transcribe,
+  sttAvailable,
+  sttModel,
+  normaliseTranscript,
+  radioPrompt,
+} from "./lib/stt.mjs";
 import { correctRadioText } from "./lib/radiotext.mjs";
 import {
   publicMissions,
@@ -477,7 +483,11 @@ async function readPlayerText(body, session) {
 
   if (body?.audioBase64 && sttAvailable()) {
     try {
-      const out = await transcribe(Buffer.from(body.audioBase64, "base64"));
+      // The net's own callsigns, spoken the way they are written on the radio,
+      // prime the model for the words it is most likely to get wrong.
+      const out = await transcribe(Buffer.from(body.audioBase64, "base64"), {
+        prompt: radioPrompt(callsigns.map((c) => c.said)),
+      });
       heard = out.text;
       sttMs = out.ms;
     } catch (err) {
@@ -512,6 +522,7 @@ app.get("/api/health", (_req, res) => {
     ok: true,
     build: VERSION,
     stt: sttAvailable(),
+    sttModel: sttModel(),
     deepseek: deepseekConfigured(),
     sessions: sessionCount(),
     model: process.env.DEEPSEEK_MODEL || "deepseek-chat",

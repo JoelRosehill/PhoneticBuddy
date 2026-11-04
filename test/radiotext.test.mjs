@@ -59,3 +59,57 @@ test("whisper's own markers are not speech", () => {
   assert.equal(stripAnnotations("[BLANK_AUDIO]"), "");
   assert.equal(stripAnnotations("ROGER (static) OVER [MUSIC]"), "ROGER OVER");
 });
+
+// Sound-alike correction: where only a NATO or digit word can stand, an
+// unknown word is replaced by the one it sounds like.
+import { runConfusions } from "../scripts/stt-confusions.mjs";
+import { soundSkeleton } from "../server/lib/radiotext.mjs";
+
+const net = [
+  { said: "BRAVO TOO WUN", written: "BRAVO TWO ONE" },
+  { said: "JULIETT ROMEO", written: "JULIETT ROMEO" },
+];
+const heal = (s) => correctRadioText(normaliseTranscript(s), { callsigns: net });
+
+test("Julious is Juliett", () => {
+  assert.equal(
+    heal("Bravo two one, this is Julious Romeo, radio check, over."),
+    "BRAVO TWO ONE, THIS IS JULIETT ROMEO, RADIO CHECK, OVER.",
+  );
+  assert.equal(heal("I spell Julius Romeo over"), "I SPELL JULIETT ROMEO OVER");
+});
+
+test("sounds that differ only in vowels share a shape", () => {
+  assert.equal(soundSkeleton("JULIOUS"), "JLS");
+  assert.equal(soundSkeleton("OLFA"), soundSkeleton("ALFA"));
+});
+
+test("a NATO word the engine split in two is joined", () => {
+  assert.equal(heal("I spell fox trot Romeo over"), "I SPELL FOXTROT ROMEO OVER");
+});
+
+test("correction survives a join earlier in the line", () => {
+  assert.equal(
+    correctRadioText("I SPELL FOX TROT JULIOUS KEBEC ROMIO OVER"),
+    "I SPELL FOXTROT JULIETT QUEBEC ROMEO OVER",
+  );
+});
+
+test("ordinary words after the callsign are never turned into NATO words", () => {
+  for (const tail of [
+    "COPY THAT OVER",
+    "ENEMY TANK IN THE OPEN OVER",
+    "SORRY SAY AGAIN OVER",
+    "VICTORY OVER",
+    "HELLO OVER",
+    "UNDERSTOOD OVER",
+  ]) {
+    const line = `BRAVO TWO ONE THIS IS JULIETT ROMEO ${tail}`;
+    assert.equal(heal(line).replace(/,/g, ""), line, tail);
+  }
+});
+
+test("at least 98 percent of plausible mishearings are corrected", () => {
+  const { ok, total, missed } = runConfusions();
+  assert.ok(ok / total >= 0.98, `${ok}/${total}: ${missed.join("; ")}`);
+});
