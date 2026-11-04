@@ -202,12 +202,22 @@
     ],
     "events": [
       {
+        "sound": "gunfire",
+        "rate": "frequent",
+        "distance": "mid"
+      },
+      {
+        "sound": "burst",
+        "rate": "occasional",
+        "distance": "mid"
+      },
+      {
         "sound": "mortar",
         "rate": "occasional",
         "distance": "mid"
       },
       {
-        "sound": "burst",
+        "sound": "artillery",
         "rate": "rare",
         "distance": "distant"
       }

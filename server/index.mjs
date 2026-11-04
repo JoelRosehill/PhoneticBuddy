@@ -21,6 +21,7 @@ import { parseCallsign, safeCallsign, DEFAULT_CALLSIGN } from "./lib/callsign.mj
 import { newSession, getSession, dropSession, sessionCount } from "./lib/sessions.mjs";
 import { validateRadioFormat, tokenizeTransmission } from "./lib/comm-format.mjs";
 import { rateLimit } from "./lib/rate-limit.mjs";
+import { splitStage, spokenText, isTransmission } from "../public/stage.js";
 
 if (!deepseekConfigured()) {
   console.error("DEEPSEEK_API_KEY missing — put it in .env (see .env.example)");
@@ -124,10 +125,7 @@ async function speak(text, session) {
   try {
     // Stage directions such as "(static swallows the last word)" belong on
     // screen, not in the synthesiser. Strip them before speaking.
-    const spoken = String(text || "")
-      .replace(/\([^)]*\)/g, " ")
-      .replace(/\s{2,}/g, " ")
-      .trim();
+    const spoken = spokenText(text);
     if (!spoken) return { audio: null, tts: 0, effects: null };
 
     const voice =
@@ -318,7 +316,10 @@ async function handleTurn(
         ? next.radioMessage
         : closing
       : step.radioMessage;
-    const expect = /\bOVER\s*[.!]?\s*$/i.test(reply) ? "reply" : "none";
+    // A line cut off by static ("ADJ—") leaves the player to ask for a repeat.
+    const said = splitStage(reply).say;
+    const expect =
+      /\bOVER\s*[.!]?\s*$/i.test(said) || spokenText(reply) !== said ? "reply" : "none";
 
     session.recordOperator({
       say: reply,
@@ -328,7 +329,9 @@ async function handleTurn(
       complete: result.finished,
     });
 
-    const { audio, tts, effects } = /\b(OVER|OUT)\s*[.!]?\s*$/i.test(reply)
+    // Narration ("Rain hammers the ground...") is read, not spoken; every
+    // transmission is spoken even when a stage direction follows it.
+    const { audio, tts, effects } = isTransmission(reply)
       ? await speak(reply, session)
       : { audio: null, tts: 0, effects: null };
 

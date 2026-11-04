@@ -95,6 +95,30 @@ check(
 );
 check("tutorial returns a debrief", Boolean(body.debrief));
 
+/* A bracketed note ("static hisses over the first word") once made the server
+   skip the voice for that line. Every operator transmission must be spoken. */
+console.log("\ntutorial: every operator transmission has voice");
+for (const m of missions) {
+  const run = await post("/api/session/start", {
+    missionId: m.id,
+    mode: "tutorial",
+    callsign: "JR",
+  });
+  const silent = [];
+  let next = run.data.tutorialStep;
+  for (let i = 0; next && i < 12; i += 1) {
+    const answer = String(next.expectedReply || "");
+    const sent = /^no reply/i.test(answer) ? "ROGER, OUT." : answer;
+    const turn = await post(`/api/session/${run.data.sessionId}/turn`, { text: sent });
+    if (turn.status !== 200) break;
+    if (/THIS IS/i.test(turn.data.reply || "") && !turn.data.audio) {
+      silent.push(String(turn.data.reply).slice(0, 60));
+    }
+    next = turn.data.tutorialStep;
+  }
+  check(`${m.id}: no silent transmission`, silent.length === 0, silent.join(" | "));
+}
+
 /* ----------------------------------------------------------------- master */
 console.log("\nmaster: sloppy transmission must fail");
 const master = await post("/api/session/start", {
