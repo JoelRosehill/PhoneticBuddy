@@ -1,6 +1,7 @@
 import { MissionMap } from "./map.js";
 import { t, getLang, setLang, applyStatic } from "./i18n.js";
 import { resolveSoundscape, isDefaultSoundscape } from "./soundscape.js";
+import { splitStage, spokenText } from "./stage.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -424,7 +425,7 @@ function setLink(on) {
 }
 
 const LCD_CODES = {
-  "radio.netOpen": "NET OPEN",
+  "radio.netOpen": "NET OK",
   "radio.tx": "TX",
   "radio.rx": "RX",
   "radio.wait": "STANDBY",
@@ -498,6 +499,15 @@ function applyEnvironment(env) {
     } catch (err) {
       console.warn("[effects] setEnvironment failed", err);
     }
+  }
+}
+
+/** Wake the sound engine from inside a tap, once it has loaded. */
+function unlockEffects() {
+  try {
+    effectsApi()?.unlock?.();
+  } catch {
+    /* optional layer */
   }
 }
 
@@ -970,7 +980,16 @@ function addLog({ type, who, text, tag, hint }) {
 
     const body = document.createElement("span");
     body.className = "txt";
-    body.textContent = text;
+    // A bracketed note ("static hisses over the first word") is heard as
+    // sound, not said: show it apart from the transmission.
+    const { say, note } = splitStage(text);
+    body.textContent = say;
+    if (note) {
+      const n = document.createElement("span");
+      n.className = "stage";
+      n.textContent = note;
+      body.appendChild(n);
+    }
     if (tag) {
       const t = document.createElement("span");
       t.className = "tag";
@@ -1546,6 +1565,9 @@ async function startSession() {
   state.preparing = true;
   renderBriefing();
 
+  // First thing, inside the tap: the scene sound has its own audio context.
+  unlockEffects();
+
   // This tap is the user gesture the browser needs: unlock audio and ask for
   // the microphone now, so the first press of the handset just transmits.
   await initAudio().catch(() => {});
@@ -1702,12 +1724,13 @@ function logOperatorOpening(firstMessage) {
     text: interpolateText(firstMessage),
   });
   loadEffects()
-    .then(() => speakLocal(interpolateText(firstMessage)))
+    .then(() => speakLocal(spokenText(interpolateText(firstMessage))))
     .catch(() => {});
 }
 
 function enterRadio(firstMessage) {
   $("log").innerHTML = "";
+  $("viewRadio").classList.toggle("tutorial", state.mode === "tutorial");
   $("netWho").textContent = netLabel();
   $("modeChip").textContent = modeMetaLabel(state.mode);
   $("modeChip").classList.remove("hidden");
@@ -1745,6 +1768,7 @@ async function pressStart() {
   )
     return;
   state.keyHeld = true;
+  unlockEffects();
   await initAudio();
   if (!(await ensureMic())) return;
   // The key may have come up while the browser was asking for the mic:
@@ -1864,7 +1888,10 @@ async function sendTurn({
         hint: state.mode === "tutorial" ? data.instructor || data.hint || null : null,
       });
       setLatency(data.timing || null);
-      await speakOperator({ audio: data.audio, text: interpolateText(data.reply) });
+      await speakOperator({
+        audio: data.audio,
+        text: spokenText(interpolateText(data.reply)),
+      });
       setRadioStatus("radio.netOpen");
     }
 
@@ -1988,7 +2015,12 @@ function tutorialStepBlock(step) {
   const noReply = /^\s*no reply\b/i.test(String(step.expectedReply || ""));
   return `<div class="tutstep">
       <div class="tutrow first">
-        <p class="tutradio">${esc(interpolateText(step.radioMessage))}</p>
+        <p class="tutradio">${esc(splitStage(interpolateText(step.radioMessage)).say)}</p>
+        ${
+          splitStage(step.radioMessage).note
+            ? `<p class="stage">${esc(splitStage(interpolateText(step.radioMessage)).note)}</p>`
+            : ""
+        }
       </div>
       ${
         noReply
@@ -2033,7 +2065,7 @@ function tutorialFeedbackBlock(feedback) {
       </div>
       <p>${esc(interpolateText(feedback.explanation || ""))}</p>
       ${
-        feedback.expectedReply
+        feedback.expectedReply && feedback.matched !== true
           ? `<div class="tutmodel">
               <span class="tutkey">${esc(t("tut.expected"))}</span>
               <p>${esc(interpolateText(feedback.expectedReply))}</p>

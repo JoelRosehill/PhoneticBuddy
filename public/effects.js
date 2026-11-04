@@ -1246,7 +1246,16 @@ export function createRadioEffects({
 
   if (environment) setEnvironment(environment);
 
+  /**
+   * Create and resume the audio context. Call it inside a tap: iPhone keeps a
+   * context created anywhere else silent.
+   */
+  function unlock() {
+    return Boolean(ensureAudio());
+  }
+
   return {
+    unlock,
     setEnvironment,
     setBackgroundVolume,
     preview,
@@ -1276,6 +1285,7 @@ export function getRadioEffects(options = {}) {
   return defaultEffects;
 }
 
+export const unlock = () => getRadioEffects().unlock();
 export const setEnvironment = (environment) =>
   getRadioEffects().setEnvironment(environment);
 export const setBackgroundVolume = (value) =>
