@@ -1,0 +1,52 @@
+{
+  "id": "readback",
+  "title": "Readback",
+  "family": "Message Handling",
+  "summary": "The receiving station repeats a message back word for word so the sender can confirm it was copied correctly.",
+  "whatItIs": "A readback is the receiver's proof that a message arrived intact: the station that copied the traffic repeats it back in the same words and in the same order while the station that sent it listens for errors. The sender orders it with READ BACK and the receiver announces it with I READ BACK. It is neither a simple receipt nor a promise to act; ROGER says the message arrived and WILCO says it will be obeyed, but only a readback proves the details are correct. The whole message is read back, not just the part that seemed difficult.",
+  "whyItMatters": "Orders that matter are made of details - a grid, a time, a frequency, a code word - and each of them can survive a bad link in two different versions. A readback catches the difference while the sender is still on the net and a correction is one transmission long. Without it a patrol can move to the wrong grid, miss a time window or switch to a frequency nobody is using, and the error only appears when the patrol fails to arrive. A partial readback is worse than none because it sounds complete.",
+  "whenToUse": [
+    "Any message with more than one detail: a grid and a time, a frequency and a callsign, a code word and a duration.",
+    "Fire missions and adjustments, where a transposed direction or range moves rounds.",
+    "Move orders, route changes and check-in instructions.",
+    "Casualty evacuation requests, where the number of patients and the landing zone both have to be right.",
+    "After a correction, and whenever the signal is weak enough that a word could have been lost."
+  ],
+  "structure": [
+    "I READ BACK: announces that the message is being repeated, so the sender knows to listen rather than answer.",
+    "First item, in the wording and order the sender used.",
+    "Second item, unchanged.",
+    "Every remaining item, including figures, times and prowords, without summary or rephrasing.",
+    "OVER: returns the transmission and invites the verdict.",
+    "The sender's verdict: ROGER, READBACK CORRECT, or WRONG followed by CORRECTION and the correct figure."
+  ],
+  "prowords": ["READ BACK", "I READ BACK", "ROGER", "WRONG", "CORRECTION"],
+  "useCases": [
+    {
+      "title": "Patrol reads back a move order",
+      "situation": "A patrol in a woodline is given a move order with a destination grid, a start time and a new frequency. The patrol is about to break cover and will not be able to ask again once it is moving.",
+      "transmission": "BRAVO TWO ONE, THIS IS ALPHA WUN WUN, I READ BACK, MOVE TO GRID FOWER TOO AIT TREE SIX TOO, AT ZERO SIX TREE ZERO ZULU, ON FREQUENCY TOO SEVEN DAY-SEE-MAL FIFE, OVER.",
+      "outcome": "HQ answers ROGER, READBACK CORRECT, CLEARED TO MOVE, OUT. The patrol arrives at the right grid at the right time and hears the company net on the new frequency from its first transmission."
+    },
+    {
+      "title": "Checkpoint catches a wrong time",
+      "situation": "A checkpoint is ordered to close a road at first light and shift its barrier to a junction grid. The operator reads the time as ZERO SIX TOO ZERO ZULU instead of ZERO SIX TREE ZERO ZULU, which would close the road twenty minutes early and strand a supply convoy.",
+      "transmission": "BRAVO TWO ONE, THIS IS CHECKPOINT DELTA, I READ BACK, CLOSE ROAD AT ZERO SIX TOO ZERO ZULU, BARRIER AT GRID FOWER TOO AIT TREE SIX TOO, OVER.",
+      "outcome": "HQ answers WRONG, CORRECTION, TIME ZERO SIX TREE ZERO ZULU, READ BACK AGAIN. The checkpoint reads the whole order back with the corrected time and the convoy passes before the road closes."
+    },
+    {
+      "title": "Night position reads back a fire adjustment",
+      "situation": "A night position is controlling an illumination mission. The last correction was LEFT TOO ZERO ZERO, ADD FIFE ZERO ZERO, but the operator heard DROP instead of ADD, and the next rounds would fall short of the treeline if the error is not caught.",
+      "transmission": "BRAVO TWO ONE, THIS IS ALPHA TREE WUN, I READ BACK, LEFT TOO ZERO ZERO, DROP FIFE ZERO ZERO, OVER.",
+      "outcome": "HQ answers WRONG, CORRECTION, ADD FIFE ZERO ZERO, READ BACK AGAIN. The observer reads the correction back correctly, the next rounds land beyond the position and the illumination exposes the movement without endangering the trench line."
+    }
+  ],
+  "pitfalls": [
+    "Answering an order with ROGER and assuming that counts as a readback.",
+    "Reading back only the item that was hard to hear and leaving the rest unchecked.",
+    "Summarising or rephrasing the order, which hides exactly the details the sender is listening for.",
+    "Saying WILCO when the order requires a readback; WILCO promises compliance but does not prove the figures were copied.",
+    "Arguing with a WRONG instead of taking the CORRECTION and reading the whole message again."
+  ],
+  "related": ["radio-check", "grid-reference", "fire-mission"]
+}

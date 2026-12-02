@@ -1,0 +1,52 @@
+{
+  "id": "grid-reference",
+  "title": "Grid Reference",
+  "family": "Navigation",
+  "summary": "A position on a map expressed as digits, read right then up, with the number of digits setting the accuracy.",
+  "whatItIs": "A grid reference is a position on a map expressed as digits: read right along the bottom of the map first, then up the side. The first group of digits is the easting and the second group is the northing. In a six-figure reference each group has three digits, where the first two name the one-kilometre square and the third divides that square into tenths, giving an accuracy of about one hundred metres. More digits mean more precision and fewer digits mean a larger area, so the number of digits sent should match the job.",
+  "whyItMatters": "Grid references are the common language between a patrol, headquarters and the guns, and a single transposed digit can move a point by a kilometre. Six figures are accurate enough for artillery but not precise enough to put a casualty evacuation helicopter on a small clearing, which is why the accuracy of the reference has to be stated or understood. A grid read as a single number is easily misheard, and a grid that is never read back is a grid nobody has checked.",
+  "whenToUse": [
+    "Reporting your own position at a check-in, a halt or a move.",
+    "Passing an enemy position in a contact report or a fire mission request.",
+    "Directing another patrol, a vehicle or a quick reaction force to a point.",
+    "Marking a landing zone, a casualty collection point or a link-up.",
+    "When a landmark would be ambiguous, or when the other station has a map and no local knowledge."
+  ],
+  "structure": [
+    "Purpose: MY LOCATION GRID, ENEMY GRID, TARGET GRID, LINK-UP GRID or LANDING ZONE GRID, so the figures are not mistaken for something else.",
+    "Map sheet or zone prefix, if the net uses one, spoken before the figures.",
+    "Easting: the first three digits, each spoken as a separate digit word.",
+    "Northing: the second three digits, again one word at a time, with a short pause between the groups.",
+    "Accuracy remark if the reference is not six figures, for example ACCURACY ONE HUNDRED METRES.",
+    "OVER, so the receiving station can read the figures back."
+  ],
+  "prowords": ["GRID", "MY LOCATION GRID", "ENEMY GRID", "OVER", "SAY AGAIN"],
+  "useCases": [
+    {
+      "title": "Patrol reports a halt position",
+      "situation": "A patrol stops in a treeline and the commander wants the position on the company board before the patrol moves again. The map is wet and the commander reads the grid from the map, not from a GPS.",
+      "transmission": "BRAVO TWO ONE, THIS IS ALPHA WUN WUN, MY LOCATION GRID TOO SEVEN NINER, FOWER WUN TOO, OVER.",
+      "outcome": "HQ reads the grid back and plots the patrol four hundred metres from a reported enemy position, then warns the patrol before it moves. The reference did more than a description of the trees because the company board could compare it with the enemy grid."
+    },
+    {
+      "title": "Checkpoint directs a reaction force",
+      "situation": "A checkpoint has stopped a suspicious vehicle on a side road and needs the quick reaction force at the junction, not at the checkpoint itself. The junction is a hundred metres up the road and invisible from the barrier.",
+      "transmission": "BRAVO TWO ONE, THIS IS CHECKPOINT DELTA, LINK-UP GRID FOWER TOO AIT, TREE SIX TOO, OVER.",
+      "outcome": "HQ passes the grid to the reaction force, which arrives at the junction instead of driving past it to the checkpoint. The checkpoint keeps the vehicle covered while the reaction force blocks the side road."
+    },
+    {
+      "title": "Night position marks a target beyond the wire",
+      "situation": "A night position hears movement beyond the treeline but cannot see it. The sentry has a map with the position and the treeline marked and passes the target grid so the guns can engage without the position firing and giving itself away.",
+      "transmission": "BRAVO TWO ONE, THIS IS ALPHA TREE WUN, TARGET GRID SIX SEVEN TOO WUN FIFE AIT, ACCURACY ONE HUNDRED METRES, OVER.",
+      "outcome": "HQ reads the grid back, checks the range from the position and clears a fire mission onto the treeline. The third digit of each group is what keeps the rounds beyond the wire instead of on it."
+    }
+  ],
+  "pitfalls": [
+    "Reading right then down, or up then right, which puts the point in the wrong square.",
+    "Saying the six digits as one number such as four five six seven eight nine instead of six separate digit words.",
+    "Sending more or fewer digits than the net expects without saying what the accuracy is.",
+    "Dropping a leading zero in a group because it feels unnecessary, which shortens the reference and moves it.",
+    "Using a grid from a different map sheet or zone without saying so."
+  ],
+  "related": ["contact-report", "fire-mission", "readback"]
+}

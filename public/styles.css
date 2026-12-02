@@ -2472,3 +2472,257 @@ details[open] > summary .more {
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, var(--ink) 16px);
   mask-image: linear-gradient(to bottom, transparent 0, var(--ink) 16px);
 }
+
+/* ---------------------------------------------------------------- theory */
+/* A pinned theory: collapsed to title, family and summary until tapped. */
+.theorycards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.theory {
+  min-width: 0;
+  border: 1.5px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper);
+  overflow: hidden;
+}
+.theory[open] {
+  border-color: var(--ink);
+}
+
+.theorysum {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  align-items: start;
+  min-width: 0;
+  padding: 11px 38px 11px 12px;
+  list-style: none;
+  cursor: pointer;
+}
+.theorysum::-webkit-details-marker {
+  display: none;
+}
+.theorysum::after {
+  content: "+";
+  position: absolute;
+  right: 12px;
+  top: 10px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  font-family: var(--mono);
+  font-size: 14px;
+  line-height: 1;
+  color: var(--ink-2);
+}
+.theory[open] > .theorysum::after {
+  content: "\2212";
+  border-color: var(--ink-2);
+  color: var(--ink);
+}
+
+.theorytitle {
+  min-width: 0;
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.theoryfam {
+  max-width: 132px;
+  padding: 1px 7px;
+  border: 1px solid var(--friend);
+  border-radius: 3px;
+  background: var(--friend-soft);
+  color: var(--friend);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.4;
+  text-align: right;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.theorysummary {
+  grid-column: 1 / -1;
+  margin-top: 3px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.theorybody {
+  min-width: 0;
+  padding: 0 12px 14px;
+  border-top: 1px solid var(--rule-soft);
+}
+.theorybody > .theoryblock:first-child > .theoryh {
+  margin-top: 12px;
+}
+.theoryh {
+  margin: 16px 0 6px;
+  font-family: var(--display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  line-height: 1.2;
+  color: var(--ink-3);
+}
+.theoryp {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.theorylist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.theorylist li {
+  position: relative;
+  padding: 3px 0 3px 18px;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.theorylist li::before {
+  content: "\2014";
+  position: absolute;
+  left: 0;
+  color: var(--friend);
+}
+.theorylist.pitfalls li::before {
+  content: "!";
+  font-weight: 700;
+  color: var(--red);
+}
+
+.theorysteps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: theorystep;
+}
+.theorysteps li {
+  position: relative;
+  padding: 4px 0 4px 30px;
+  counter-increment: theorystep;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.theorysteps li::before {
+  content: counter(theorystep);
+  position: absolute;
+  left: 0;
+  top: 4px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--ink-2);
+  border-radius: 50%;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+
+.theoryprows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.prowchip {
+  max-width: 100%;
+  padding: 2px 8px;
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  background: var(--sheet);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.theorycases {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.theorycase {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--friend);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--sheet);
+}
+.theorycase h4 {
+  margin: 0 0 6px;
+  font-family: var(--display);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.theorycasep {
+  margin: 0 0 6px;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.theorycasep:last-child {
+  margin-bottom: 0;
+}
+.theorycasek {
+  display: block;
+  margin-bottom: 1px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.3;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.theorycasep.theorytx {
+  margin: 8px 0;
+  padding: 7px 9px;
+  border: 1px solid var(--rule);
+  border-left: 2px solid var(--contour);
+  border-radius: 2px;
+  background: var(--paper);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: pre-line;
+  color: var(--ink);
+}
+.theorytx .theorycasek {
+  font-family: var(--sans);
+  color: var(--ink-3);
+}
+.theorycasep.theoryoutcome {
+  font-weight: 600;
+  color: var(--ok);
+}
+.theoryoutcome .theorycasek {
+  color: var(--ok);
+}

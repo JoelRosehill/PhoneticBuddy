@@ -6,6 +6,7 @@
   "summary": "Send a contact report and call fire down while rain, fire and a failing radio cut you off.",
   "teaches": ["Contact reports", "Fire missions", "SAY AGAIN under interference"],
   "difficulty": "veteran",
+  "theories": ["contact-report", "fire-mission", "grid-reference"],
 
   "briefing": {
     "overview": "You are {{player_callsign}}, a patrol commander caught in the open on the Daugava east of Riga. A vehicle is burning twenty metres from your position, mortar rounds are walking toward you, and the rain is coming down hard. Your radio is at strength 2 of 5: audio stutters, static washes over words, and a transmission can lose its last syllable. This is the same net procedure you already know, under the worst conditions it will ever run in. You call CONTACT, HQ asks for a contact report, you give the enemy grid, strength and activity. HQ reads it back. You then request a fire mission on that same grid. If interference eats a word, you say SAY AGAIN instead of guessing. HQ orders an adjustment, you send direction and range, and HQ closes with SHOT and OUT. Rain, fire and explosions are atmosphere: they make hearing harder, but they never change the words you use.",

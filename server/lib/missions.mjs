@@ -4,6 +4,7 @@ import { ROOT } from "./prompt.mjs";
 import { generateDetails } from "./details.mjs";
 import { callsignDetails, safeCallsign } from "./callsign.mjs";
 import { STRICT_FORMAT } from "./comm-format.mjs";
+import { theoriesFor } from "./theories.mjs";
 import {
   resolveSoundscape,
   validateSoundscape,
@@ -596,6 +597,8 @@ export function publicMission(
     title: mission.title,
     summary: interpolate(mission.summary || briefing.overview || "", details),
     teaches: interpolate(mission.teaches || [], details),
+    // Pinned theory library entries, resolved to their full authored objects.
+    theories: theoriesFor(mission.theories),
     difficulty: mission.difficulty,
     briefing: {
       overview: interpolate(briefing.overview || "", details),

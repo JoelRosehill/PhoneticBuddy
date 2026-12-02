@@ -6,6 +6,7 @@
   "summary": "Spell your callsign the NATO way, then pass a grid one digit at a time.",
   "teaches": ["Phonetic alphabet", "Digit words", "Grid references"],
   "difficulty": "intro",
+  "theories": ["grid-reference", "readback"],
 
   "briefing": {
     "overview": "You are {{player_callsign}}, holding the forward slope of a wooded ridge west of Riga. The net is up, but HQ's board is wrong: it has your callsign misspelled and your grid marked as a guess. HQ will ask you to spell your callsign, and you answer I SPELL followed by the words of your callsign. HQ accepts your spelling, admits the board was wrong, and then asks for your grid. You pass it one digit at a time. HQ reads it back and closes the net with OUT. Everything you say is being written down, so accuracy matters more than speed.",

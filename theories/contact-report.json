@@ -1,0 +1,53 @@
+{
+  "id": "contact-report",
+  "title": "Contact Report",
+  "family": "Reports",
+  "summary": "The standard message a unit sends when it first meets the enemy, built around the SALUTE fields.",
+  "whatItIs": "A contact report is the message a unit sends when it first meets the enemy, or when the enemy picture changes enough to affect other units. It answers the questions headquarters needs in order to act: where the enemy is, how many there are, what they are doing, and then who they are, when they were seen and what they are carrying. SALUTE is the memory aid for those six fields: Size, Activity, Location, Unit, Time, Equipment. On a busy net the three decisive items go first, location, size and activity, because those are what a warning order or a fire mission is built from; the rest follow when there is time.",
+  "whyItMatters": "Headquarters builds its picture, warns neighbouring units and allocates fire support from contact reports, so a wrong grid can put rounds on a friendly position or on a village. A report that omits strength lets the net send a section against a company, and one that omits activity cannot be interpreted: a group digging in and a group moving past are different problems. Late or partial reports cost the initiative, and a report that is never corrected leaves the whole net working from a false picture.",
+  "whenToUse": [
+    "At the first sighting of enemy troops, vehicles or aircraft that your unit cannot ignore.",
+    "Immediately after taking or returning fire, before you move, if the radio still works.",
+    "When you see enemy activity that affects a neighbouring unit or the route of a convoy.",
+    "When the enemy picture changes in strength, direction or activity.",
+    "Before requesting fire support, so the target is already confirmed on the net."
+  ],
+  "structure": [
+    "CONTACT REPORT: announces the type of message and separates it from the short contact alert.",
+    "ENEMY GRID followed by the location, one digit at a time.",
+    "STRENGTH followed by a count or a size estimate.",
+    "Activity: a short plain statement of what the enemy is doing.",
+    "Unit and equipment: identification marks, uniform, vehicles or weapons.",
+    "Time of contact, in digit words and ZULU.",
+    "Own location and intention: where you are and what you are about to do."
+  ],
+  "prowords": ["CONTACT", "CONTACT REPORT", "SEND", "OVER", "ROGER"],
+  "useCases": [
+    {
+      "title": "Dismounted patrol spots a machine gun",
+      "situation": "A patrol in a woodline sees three enemy soldiers setting up a machine gun on a rise about three hundred metres away. The patrol has not been spotted and the commander wants the target recorded before anything starts.",
+      "transmission": "BRAVO TWO ONE, THIS IS ALPHA WUN WUN, CONTACT REPORT, ENEMY GRID FOWER TOO AIT TREE SIX TOO, STRENGTH TREE, INFANTRY SETTING UP A MACHINE GUN, OVER.",
+      "outcome": "HQ reads the report back, warns the neighbouring patrol on the same ridge and logs the grid as a prepared target. When the patrol later asks for fire, the guns already have the correct point and no new grid has to be sent under fire."
+    },
+    {
+      "title": "Checkpoint reports a vehicle running the barrier",
+      "situation": "A checkpoint on a main road sees a pickup with six armed men pass at speed without stopping. The vehicle is already out of direct-fire range and heading toward the next checkpoint.",
+      "transmission": "BRAVO TWO ONE, THIS IS CHECKPOINT DELTA, CONTACT REPORT, ENEMY GRID TOO SEVEN NINER FOWER WUN TOO, STRENGTH SIX, TECHNICAL MOVING NORTH AT SPEED, OVER.",
+      "outcome": "HQ warns the next checkpoint and vectors a quick reaction force onto the road. The second checkpoint stops the vehicle four kilometres north because it knew the strength and direction before the vehicle arrived."
+    },
+    {
+      "title": "Night position hears wire being cut",
+      "situation": "A trip flare fires on the wire of a night position. Two figures are on their hands and knees at the obstacle, and the sentry can hear wire being cut.",
+      "transmission": "BRAVO TWO ONE, THIS IS ALPHA TREE WUN, CONTACT REPORT, ENEMY GRID SIX SEVEN TOO WUN FIFE FOWER, STRENGTH TOO, CUTTING THE WIRE, OVER.",
+      "outcome": "HQ reads it back and sends illumination over the position. The two figures break contact before they reach the trench line, and the short report gave the guns a grid without the sentry leaving the parapet."
+    }
+  ],
+  "pitfalls": [
+    "Sending the grid as one number or transposing a digit, which moves the report by a kilometre.",
+    "Putting strength or activity before the location, so the net has a description but no target.",
+    "Reporting a contact without saying what the enemy is doing, which leaves HQ unable to judge whether it is a patrol, a probe or an attack.",
+    "Leaving out your own location, so fire support cannot check the range from you to the target.",
+    "Sending a new full report for every small change instead of a short update, which buries the important change in repeated detail."
+  ],
+  "related": ["grid-reference", "fire-mission", "authentication"]
+}

@@ -1,0 +1,61 @@
+{
+  "id": "fire-mission",
+  "title": "Fire Mission",
+  "family": "Fire Support",
+  "summary": "A request to the fire support net to engage a target with indirect fire, followed by observer corrections until the target is suppressed or destroyed.",
+  "whatItIs": "A fire mission is a controlled request for indirect fire - mortars, artillery or naval guns - sent to the fire support net rather than to the guns themselves. The call has three elements: where the target is, what the target is, and how it should be engaged. The fire direction centre turns that into firing data, and the observer who can see the target controls the bursts through the SHOT, SPLASH and ADJUST cycle until the mission ends. It is a conversation with the guns, not a single transmission.",
+  "whyItMatters": "Indirect fire is the most destructive thing a patrol can ask for, and the observer is the only person who can see where the rounds land. A grid in the wrong place, a vague target description or a missing DANGER CLOSE warning can kill the unit that requested the mission or a neighbouring one. The adjust cycle exists so that the first round is observed and corrected before the guns are told to fire for effect; skipping it turns a correction into a barrage. Ammunition is finite, and a mission that is not observed is a mission that cannot be corrected.",
+  "whenToUse": [
+    "When an enemy position has been located and confirmed, and direct fire cannot suppress it.",
+    "When a patrol is pinned and needs the enemy position broken up before it can move.",
+    "When the target is beyond the range or behind cover from your own weapons.",
+    "When smoke or illumination is needed to screen a move or expose movement at night.",
+    "Only when you can observe the fall of shot, or when the net has accepted that the mission will be unobserved."
+  ],
+  "structure": [
+    "FIRE MISSION: announces the request and identifies the observer, often with ADJUST FIRE when the first rounds are to be observed.",
+    "Target location: the first element, given as a grid or as a shift from a known point.",
+    "Target description: the second element, saying what it is, how large it is and what it is doing.",
+    "Method of engagement: the third element, covering the type of adjustment, munitions and fuze, and any DANGER CLOSE warning.",
+    "OVER, then wait for the fire direction centre to accept the mission and report SHOT when the guns have fired.",
+    "SPLASH: the warning that rounds are about to land, followed by the observer's ADJUST with direction first and range second.",
+    "FIRE FOR EFFECT when the target is confirmed, or END OF MISSION when it is done, then OUT."
+  ],
+  "prowords": [
+    "FIRE MISSION",
+    "SHOT",
+    "SPLASH",
+    "ADJUST",
+    "FIRE FOR EFFECT",
+    "END OF MISSION",
+    "DANGER CLOSE"
+  ],
+  "useCases": [
+    {
+      "title": "Patrol breaks a machine gun position",
+      "situation": "A patrol in a woodline is pinned by a machine gun on a small rise three hundred metres away. The gun is behind cover from the patrol's rifles and the patrol cannot move without crossing open ground.",
+      "transmission": "BRAVO TWO ONE, THIS IS ALPHA WUN WUN, FIRE MISSION, GRID FOWER TOO AIT TREE SIX TOO, MACHINE GUN IN A SANDBAGGED POSITION, ADJUST FIRE, OVER.",
+      "outcome": "HQ accepts the mission and reports SHOT, then SPLASH. The observer sees the first round land short and sends ADJUST, ADD TOO ZERO ZERO, OVER; the next burst is on the position and the observer calls FIRE FOR EFFECT. The gun stops firing and the patrol breaks contact."
+    },
+    {
+      "title": "Checkpoint calls fire on its own doorstep",
+      "situation": "A checkpoint is under attack from dismounts in a treeline one hundred and fifty metres beyond the barrier. The checkpoint is inside the safe distance for the requested munition, so the observer must say so before the guns can accept the mission.",
+      "transmission": "BRAVO TWO ONE, THIS IS CHECKPOINT DELTA, FIRE MISSION, GRID SIX SEVEN TOO WUN FIFE FOWER, EIGHT DISMOUNTS IN THE TREELINE, DANGER CLOSE, ADJUST FIRE, OVER.",
+      "outcome": "HQ acknowledges DANGER CLOSE, accepts the mission and reports SHOT and SPLASH. The first rounds land beyond the treeline; the observer adjusts DROP WUN ZERO ZERO and then calls FIRE FOR EFFECT. The checkpoint keeps the enemy in the treeline and no round falls inside the wire."
+    },
+    {
+      "title": "Night position illuminates a crossing",
+      "situation": "A night position hears a group crossing a stream two hundred metres out but cannot identify it. The sentry wants illumination first, then high explosive if the group is armed, and the guns need to know which munition is wanted before the first round.",
+      "transmission": "BRAVO TWO ONE, THIS IS ALPHA TREE WUN, FIRE MISSION, GRID TREE FOWER FIFE SIX SEVEN AIT, ILLUMINATION, WUN ROUND, OVER.",
+      "outcome": "HQ reports SHOT and SPLASH; the flare lights the stream and shows eight armed figures. The observer sends a second mission for high explosive on the same grid, adjusts ADD FIFE ZERO ZERO after the first round and calls FIRE FOR EFFECT. The group breaks before it reaches the wire."
+    }
+  ],
+  "pitfalls": [
+    "Sending a grid that was not confirmed by a contact report, so the guns engage a point nobody has checked.",
+    "Leaving out the target description or the method of engagement, which forces the fire direction centre to guess what is being asked for.",
+    "Omitting DANGER CLOSE when the target is inside the safe distance, which removes the safety check that protects the caller.",
+    "Calling FIRE FOR EFFECT before the first round has been observed and corrected.",
+    "Giving range before direction in an adjustment, or measuring the correction from the observer instead of from the target."
+  ],
+  "related": ["contact-report", "grid-reference", "readback"]
+}

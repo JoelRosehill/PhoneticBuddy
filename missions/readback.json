@@ -6,6 +6,7 @@
   "summary": "Copy a move order, then send the whole thing back before you are cleared to move.",
   "teaches": ["MESSAGE and SEND", "Readback", "ROGER vs WILCO"],
   "difficulty": "operator",
+  "theories": ["readback", "grid-reference"],
 
   "briefing": {
     "overview": "You are {{player_callsign}}, holding the eastern pasture outside Riga. Headquarters has a move order for you, and it will not release you until you have read the whole thing back correctly. The exchange has a fixed shape: you check in, HQ announces MESSAGE, you answer SEND, HQ sends one burst containing a destination grid, a time and a frequency, then says READ BACK. You repeat all three items in one transmission. If you are correct, HQ clears you to move and closes with OUT. If you are wrong, HQ says WRONG, gives you CORRECTION and the right figure, and you read the whole message back again. Nothing moves until the readback is accepted.",

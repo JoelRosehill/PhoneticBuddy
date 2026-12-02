@@ -1,0 +1,52 @@
+{
+  "id": "radio-check",
+  "title": "Radio Check",
+  "family": "Net Procedure",
+  "summary": "A short test transmission that asks one station whether it can hear you, and how well.",
+  "whatItIs": "A radio check is a deliberate test of the link between two stations before any real traffic is passed. The calling station names the station it wants, identifies itself, and asks for a check; the other station answers with ROGER and a signal report such as LOUD AND CLEAR or WEAK BUT READABLE. It is addressed to a specific callsign on a specific net, not to anyone listening, and it is complete only when the report comes back. The report describes what the receiving operator actually hears, not how strong the transmitter believes it is.",
+  "whyItMatters": "A check exposes a dead battery, a broken antenna, the wrong channel or a terrain mask while the problem is still cheap to fix. A false LOUD AND CLEAR is worse than no check at all, because it tells headquarters it can push a fire mission or a move order to a station that will not receive it. Repeated or idle checks also clog a command net that other stations may need for contact reports.",
+  "whenToUse": [
+    "When opening a net after a period of radio silence or before the first traffic of a shift.",
+    "Before passing traffic that must be understood first time, such as a fire mission, a move order or a casualty evacuation request.",
+    "After moving into a valley, a building or dense cover where the last link may no longer exist.",
+    "After changing channel, changing battery, changing antenna or dismounting the radio from a vehicle.",
+    "When a station has been unheard for an unusual period and you need to know whether it is off the air or simply quiet."
+  ],
+  "structure": [
+    "Called station callsign: the station you want to hear you.",
+    "THIS IS: separates the two callsigns.",
+    "Own callsign: identifies the station transmitting.",
+    "RADIO CHECK: states what you want.",
+    "OVER: hands the transmission to the other station and expects a reply.",
+    "Reply: called station callsign, THIS IS, its own callsign, ROGER, a signal report, OVER."
+  ],
+  "prowords": ["RADIO CHECK", "ROGER", "OVER", "SAY AGAIN", "OUT"],
+  "useCases": [
+    {
+      "title": "Dismounted patrol opens the net",
+      "situation": "A four-man patrol has been static in a woodline since before first light and has not spoken on the net. The commander needs to know the set still works before reporting the patrol's position.",
+      "transmission": "BRAVO TWO ONE, THIS IS ALPHA WUN WUN, RADIO CHECK, OVER.",
+      "outcome": "HQ answers ROGER, LOUD AND CLEAR, and the patrol passes its grid on the next transmission. The check cost ten seconds and proved the link before the grid was committed to a busy net."
+    },
+    {
+      "title": "Checkpoint loses the net in a cutting",
+      "situation": "A mounted checkpoint has moved into a road cutting that blocks line of sight to the company antenna. The last transmission was cut mid-sentence, so the operator calls for a check instead of assuming the set is fine.",
+      "transmission": "BRAVO TWO ONE, THIS IS CHECKPOINT DELTA, RADIO CHECK, OVER.",
+      "outcome": "HQ replies ROGER, WEAK BUT READABLE. The checkpoint moves ten metres back up the slope, repeats the check and gets LOUD AND CLEAR before sending the vehicle report. The first check stopped a long report from going twice into a blind spot."
+    },
+    {
+      "title": "Night position changes a battery",
+      "situation": "On a night position, a sentry replaces the radio battery at the change of watch. The position is blacked out and the new battery is the only one left, so the sentry needs to know the set is transmitting before the watch is handed over.",
+      "transmission": "BRAVO TWO ONE, THIS IS ALPHA TREE WUN, RADIO CHECK, OVER.",
+      "outcome": "HQ answers ROGER, LOUD AND CLEAR. The watch is handed over and the position keeps its link for the rest of the night; a dead battery found at 0200 would have left the position unable to call for illumination."
+    }
+  ],
+  "pitfalls": [
+    "Reporting LOUD AND CLEAR because the set's meter looks healthy instead of reporting what the other operator actually hears.",
+    "Sending RADIO CHECK to the whole net instead of naming one station, which invites several replies on top of each other.",
+    "Treating a weak report as a failure and abandoning the net; WEAK BUT READABLE is still a usable link.",
+    "Calling check after check without changing anything, which adds nothing and blocks traffic.",
+    "Answering a check with OUT; a check expects a report and OVER, not a closed net."
+  ],
+  "related": ["authentication", "readback", "contact-report"]
+}
