@@ -1,4 +1,17 @@
-# PhoneticBuddy
+<h1 align="center">PhoneticBuddy</h1>
+
+<p align="center">
+  <em>A tactical radio trainer: key the mic, speak real NATO voice procedure, and get an AI operator reply.</em>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/runtime-node.js-3c873a?style=flat-square&labelColor=0a0a0a&logo=node.js&logoColor=white">
+  <img src="https://img.shields.io/badge/server-express-000000?style=flat-square&labelColor=0a0a0a&logo=express&logoColor=white">
+  <img src="https://img.shields.io/badge/speech-whisper-8a8a8a?style=flat-square&labelColor=0a0a0a">
+  <img src="https://img.shields.io/badge/client-pwa-5a0fc8?style=flat-square&labelColor=0a0a0a">
+</p>
+
+---
 
 A web page that behaves like a tactical radio. You key the mic, speak a real
 NATO voice-procedure transmission, and an AI operator on the other end answers
