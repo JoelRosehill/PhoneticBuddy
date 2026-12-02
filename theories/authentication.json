@@ -1,0 +1,53 @@
+{
+  "id": "authentication",
+  "title": "Authentication",
+  "family": "Net Security",
+  "summary": "A challenge and reply that proves a station on the net is who its callsign claims to be.",
+  "whatItIs": "Authentication is a scripted exchange that uses a pre-agreed table of challenge words and reply words to confirm identity on a voice net. One station sends AUTHENTICATE followed by a challenge from the table; the other station answers I AUTHENTICATE followed by the word paired with that challenge. The words themselves mean nothing outside the table, which is why the exchange still works when anyone with a receiver can hear it. A challenge that is not in the current table is a warning, not a prompt to guess.",
+  "whyItMatters": "A callsign is only a voice, and an enemy or a compromised station can imitate one to collect grids, redirect a patrol or cancel a fire mission. A correct reply confirms the station holds the current table and lets the net pass orders with confidence. A guessed or stale reply exposes the table, and the usual result is that the net is closed and the table is replaced before any more traffic moves.",
+  "whenToUse": [
+    "At net opening, before the first item of traffic is accepted.",
+    "When a station that has been silent for a long time checks back in.",
+    "Before acting on an order that changes what the unit will do, especially one that moves it or commits it to a fight.",
+    "Before passing sensitive details such as positions, strength, frequencies or the challenge table itself.",
+    "When a transmission sounds wrong: unusual urgency, a different operator's voice, broken procedure or a request that does not fit the situation."
+  ],
+  "structure": [
+    "Called station callsign: the station being challenged.",
+    "THIS IS: separates the two callsigns.",
+    "Challenging station's own callsign.",
+    "AUTHENTICATE followed by one challenge word or phrase taken from the current table.",
+    "OVER: hands the transmission over and expects the reply.",
+    "Reply: called station callsign, THIS IS, own callsign.",
+    "I AUTHENTICATE followed by the paired reply word, then OVER. The challenge is never repeated back."
+  ],
+  "prowords": ["AUTHENTICATE", "I AUTHENTICATE", "ROGER", "WRONG", "OUT"],
+  "useCases": [
+    {
+      "title": "Dismounted patrol returns after a silent night",
+      "situation": "A patrol has been out of contact overnight and opens the net at first light. HQ cannot accept its grid until it knows the station is the patrol and not someone using its callsign.",
+      "transmission": "BRAVO TWO ONE, THIS IS ALPHA WUN WUN, I AUTHENTICATE BRAVO TOO, OVER.",
+      "outcome": "HQ had sent AUTHENTICATE ALPHA SEVEN; the reply matches and HQ answers ROGER, then accepts the patrol's grid. The exchange took one transmission and let the net treat the overnight silence as a radio problem rather than a compromised station."
+    },
+    {
+      "title": "Checkpoint challenges an unknown station",
+      "situation": "A station using the company commander's callsign calls a vehicle checkpoint and orders the barrier opened for a vehicle already on the road. The checkpoint has never heard this operator before and the order would put an unknown vehicle inside the wire.",
+      "transmission": "UNKNOWN STATION, THIS IS CHECKPOINT DELTA, AUTHENTICATE CHARLIE NINER, OVER.",
+      "outcome": "The caller answers I AUTHENTICATE DELTA FOWER, the pair for CHARLIE NINER, and the checkpoint opens the barrier with the vehicle covered. A wrong reply would have kept the vehicle outside the wire while the checkpoint reported the challenge to HQ."
+    },
+    {
+      "title": "Night position hears a stale challenge",
+      "situation": "A relief party arrives at a night position three hours late and the sentry challenges it with the word for the current watch. The reply belongs to yesterday's table, which means either the relief missed the change or someone else has the old sheet.",
+      "transmission": "RELIEF PARTY, THIS IS ALPHA TREE WUN, AUTHENTICATE SEVEN TOO, OVER.",
+      "outcome": "The party answers I AUTHENTICATE FOWER WUN, which is yesterday's pair. The sentry refuses them entry, keeps them covered and calls HQ, who sends a runner with the current table. Nobody inside the position is exposed to a party that cannot prove itself."
+    }
+  ],
+  "pitfalls": [
+    "Repeating the challenge back instead of sending the paired reply word.",
+    "Answering with a word that looks close to the right row when the challenge is not in the table.",
+    "Sending the challenge and the reply in the same transmission, which proves nothing because the same station supplied both halves.",
+    "Using an old table because it is still in the map case; a stale reply is a failed authentication.",
+    "Treating authentication as a formality and passing the grid before the reply is accepted."
+  ],
+  "related": ["radio-check", "contact-report", "readback"]
+}

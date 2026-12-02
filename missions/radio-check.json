@@ -6,6 +6,7 @@
   "summary": "Open the net, report your signal, and prove you are who you say you are.",
   "teaches": ["Net opening", "Signal report", "Authentication"],
   "difficulty": "intro",
+  "theories": ["radio-check", "authentication", "grid-reference"],
 
   "briefing": {
     "overview": "You are {{player_callsign}}, commander of a four-man patrol on a wooded ridge outside Riga. Company HQ has not heard from you since last light, so you must open the net yourself. This is one short exchange, not a conversation: you send a radio check, HQ replies with a signal report and an authentication challenge in the same transmission, you answer the challenge, then you pass your grid. HQ reads the grid back and closes the net with OUT. Every reply you need is written out in the examples and in tutorial mode, so you can learn the shape of the exchange before the net goes live.",

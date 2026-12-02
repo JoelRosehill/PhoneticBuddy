@@ -24,6 +24,13 @@ in character — through the same radio.
     the run, tells you exactly what was wrong, and requires a restart.
 - **A briefing that teaches.** Situation, what to expect step by step, worked
   radio examples, a mission plan with checkpoints, and the mode selector.
+- **A theory library behind the missions.** Every command has its own entry —
+  radio check, authentication, grid reference, contact report, readback, fire
+  mission — explaining what it does, why it matters, when to use it, its
+  structure, its prowords, three worked use cases with real transmissions, and
+  the mistakes that get people killed. Missions **pin** the theories they need
+  (`"theories": [...]` in the mission file), so the same entry is reused as new
+  missions are added. Cards open in the briefing and in the in-mission Brief.
 - **A brief for the run, not a script.** The in-mission Brief holds only what the
   run needs: callsigns, net, time, the authentication table and your figures
   (from `player_intel_template`, minus its notes). It fills the screen and

@@ -203,6 +203,54 @@ function categoryLabel(id) {
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : "Missions";
 }
 
+/** Theory text is written by hand, but the API may omit any of its fields. */
+function theoryStrings(value) {
+  return Array.isArray(value)
+    ? value
+        .filter((item) => item !== null && item !== undefined && item !== "")
+        .map(String)
+    : [];
+}
+
+/** A pinned theory: the command's meaning, shape and worked examples. */
+function adaptTheory(raw, index) {
+  const source = raw && typeof raw === "object" ? raw : {};
+  const cases = Array.isArray(source.useCases)
+    ? source.useCases
+    : Array.isArray(source.use_cases)
+      ? source.use_cases
+      : [];
+
+  return {
+    id: String(source.id || `theory-${index + 1}`),
+    title: String(source.title || "Theory"),
+    family: String(source.family || ""),
+    summary: String(source.summary || ""),
+    whatItIs: String(source.whatItIs || source.what_it_is || ""),
+    whyItMatters: String(source.whyItMatters || source.why_it_matters || ""),
+    whenToUse: theoryStrings(source.whenToUse ?? source.when_to_use),
+    structure: theoryStrings(source.structure),
+    prowords: theoryStrings(source.prowords),
+    useCases: cases
+      .filter((item) => item && typeof item === "object")
+      .slice(0, 3)
+      .map((item) => ({
+        title: String(item.title || ""),
+        situation: String(item.situation || ""),
+        transmission: String(item.transmission || ""),
+        outcome: String(item.outcome || ""),
+      })),
+    pitfalls: theoryStrings(source.pitfalls),
+    related: theoryStrings(source.related),
+  };
+}
+
+function adaptTheories(value) {
+  return Array.isArray(value)
+    ? value.filter((item) => item && typeof item === "object").map(adaptTheory)
+    : [];
+}
+
 function adaptMission(raw, index) {
   const m = raw && typeof raw === "object" ? raw : {};
   const briefing = m.briefing && typeof m.briefing === "object" ? m.briefing : {};
@@ -300,6 +348,9 @@ function adaptMission(raw, index) {
       instruction: String(p.instruction || ""),
       checkpoint: Boolean(p.checkpoint),
     })),
+    // Theories are pinned by the API per mission. Older payloads simply have
+    // none, so the briefing and the in-mission Brief stay unchanged.
+    theories: adaptTheories(m.theories ?? briefing.theories),
     environment: normalizeEnvironment(m.environment),
     voicePresets:
       Array.isArray(m.voicePresets) && m.voicePresets.length
@@ -1335,6 +1386,108 @@ function examplesHtml({ all = false } = {}) {
     </section>`;
 }
 
+/** Theory headings are English until the interface supplies its own labels. */
+function theoryLabel(key, fallback) {
+  const id = `theory.${key}`;
+  return t(id) === id ? fallback : t(id);
+}
+
+function theoryUseCaseHtml(useCase, index) {
+  const title = useCase.title
+    ? `<h4>${esc(interpolateText(useCase.title))}</h4>`
+    : `<h4>${esc(theoryLabel("useCase", "Use case"))} ${index + 1}</h4>`;
+  const field = (label, value, cls = "") =>
+    value
+      ? `<p class="theorycasep${cls ? ` ${cls}` : ""}"><span class="theorycasek">${esc(
+          label,
+        )}</span>${esc(interpolateText(value))}</p>`
+      : "";
+
+  return `<div class="theorycase">
+      ${title}
+      ${field(theoryLabel("situation", "Situation"), useCase.situation)}
+      ${field(theoryLabel("transmission", "Transmission"), useCase.transmission, "theorytx")}
+      ${field(theoryLabel("outcome", "Outcome"), useCase.outcome, "theoryoutcome")}
+    </div>`;
+}
+
+/** One collapsed theory card; opening it reveals the whole command. */
+function theoryCardHtml(theory) {
+  const family = theory.family
+    ? `<span class="theoryfam">${esc(interpolateText(theory.family))}</span>`
+    : "";
+  const summary = theory.summary
+    ? `<span class="theorysummary">${esc(interpolateText(theory.summary))}</span>`
+    : "";
+
+  const block = (label, body, cls = "") =>
+    body
+      ? `<section class="theoryblock ${cls}">
+          <h3 class="theoryh">${esc(label)}</h3>
+          ${body}
+        </section>`
+      : "";
+
+  const list = (items, cls = "") =>
+    items.length
+      ? `<ul class="theorylist${cls ? ` ${cls}` : ""}">${items
+          .map((item) => `<li>${esc(interpolateText(item))}</li>`)
+          .join("")}</ul>`
+      : "";
+
+  const steps = theory.structure.length
+    ? `<ol class="theorysteps">${theory.structure
+        .map((item) => `<li>${esc(interpolateText(item))}</li>`)
+        .join("")}</ol>`
+    : "";
+
+  const prowords = theory.prowords.length
+    ? `<div class="theoryprows">${theory.prowords
+        .map((word) => `<span class="prowchip">${esc(interpolateText(word))}</span>`)
+        .join("")}</div>`
+    : "";
+
+  const cases = theory.useCases.length
+    ? `<div class="theorycases">${theory.useCases.map(theoryUseCaseHtml).join("")}</div>`
+    : "";
+
+  return `<details class="theory" data-theory-id="${esc(theory.id)}">
+      <summary class="theorysum">
+        <span class="theorytitle">${esc(interpolateText(theory.title))}</span>
+        ${family}
+        ${summary}
+      </summary>
+      <div class="theorybody">
+        ${block(
+          theoryLabel("whatItIs", "WHAT IT IS"),
+          theory.whatItIs
+            ? `<p class="theoryp">${esc(interpolateText(theory.whatItIs))}</p>`
+            : "",
+        )}
+        ${block(
+          theoryLabel("whyItMatters", "WHY IT MATTERS"),
+          theory.whyItMatters
+            ? `<p class="theoryp">${esc(interpolateText(theory.whyItMatters))}</p>`
+            : "",
+        )}
+        ${block(theoryLabel("whenToUse", "WHEN TO USE"), list(theory.whenToUse))}
+        ${block(theoryLabel("structure", "STRUCTURE"), steps)}
+        ${block(theoryLabel("prowords", "PROWORDS"), prowords)}
+        ${block(theoryLabel("useCases", "USE CASES"), cases)}
+        ${block(theoryLabel("pitfalls", "PITFALLS"), list(theory.pitfalls, "pitfalls"))}
+      </div>
+    </details>`;
+}
+
+function theoriesHtml() {
+  const theories = state.mission?.theories || [];
+  if (!theories.length) return "";
+  return `<section class="section theorysection">
+      <h2>${esc(theoryLabel("section", "THEORY"))}</h2>
+      <div class="theorycards">${theories.map(theoryCardHtml).join("")}</div>
+    </section>`;
+}
+
 function planHtml() {
   const plan = state.mission?.missionPlan || [];
   if (!plan.length) return "";
@@ -1502,6 +1655,7 @@ function renderBriefing() {
 
       ${expectHtml()}
       ${examplesHtml()}
+      ${theoriesHtml()}
       ${prowordsHtml()}
       ${planHtml()}
       ${environmentHtml(m.environment, t("brief.conditions"), { sample: true })}
@@ -2311,6 +2465,7 @@ function buildDashboardHtml() {
     <div class="dashmission">
       <h3>${esc(m.title)}</h3>
     </div>
+    ${theoriesHtml()}
     ${netHtml()}
     ${authHtml(intel)}
     ${figuresHtml(intel)}
@@ -2334,7 +2489,14 @@ function renderDashboard({ preserveScroll = false } = {}) {
   const body = $("dashBody");
   if (!body) return;
   const scroll = preserveScroll ? body.scrollTop : 0;
+  // A live reply must not fold a theory the player is reading.
+  const openTheories = new Set(
+    [...body.querySelectorAll("details.theory[open]")].map((el) => el.dataset.theoryId),
+  );
   body.innerHTML = buildDashboardHtml();
+  for (const el of body.querySelectorAll("details.theory")) {
+    if (openTheories.has(el.dataset.theoryId)) el.open = true;
+  }
   body.scrollTop = scroll;
   bindTutorialActions(body);
 

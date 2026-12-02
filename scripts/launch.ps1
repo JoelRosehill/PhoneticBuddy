@@ -21,15 +21,28 @@ Start-Process node `
   -WorkingDirectory $root `
   -WindowStyle Hidden
 
-Start-Sleep -Seconds 3
+# Whisper/TTS warm-up means the first answer can take several seconds.
+$health = $null
+for ($i = 0; $i -lt 20 -and -not $health; $i++) {
+  Start-Sleep -Milliseconds 700
+  try {
+    $health = (Invoke-WebRequest -UseBasicParsing http://127.0.0.1:4321/api/health -TimeoutSec 4).Content
+  } catch {
+    $health = $null
+  }
+}
 
-try {
-  $health = (Invoke-WebRequest -UseBasicParsing http://127.0.0.1:4321/api/health -TimeoutSec 8).Content
+if ($health) {
   Write-Host "Local:  http://127.0.0.1:4321"
   Write-Host "Health: $health"
-} catch {
+} else {
   Write-Warning "Server did not answer on 127.0.0.1:4321"
 }
+
+$lan = (Get-NetIPAddress -AddressFamily IPv4 |
+  Where-Object { $_.IPAddress -like '192.168.*' } |
+  Select-Object -First 1).IPAddress
+if ($lan) { Write-Host "LAN:    http://$lan`:4321" }
 
 # Caddy keeps its route in runtime config, so re-attach after every restart.
 & node scripts/attach-caddy.mjs

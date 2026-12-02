@@ -35,7 +35,7 @@ needs.
 9. **Pick voice presets.** Offer the four presets so the player can choose the
    operator's manner.
 10. **Fill the runtime block.** `base` and `variants` are still required by the
-    server. Validate the whole file (section 12) before committing.
+    server. Validate the whole file (section 13) before committing.
 
 ---
 
@@ -97,6 +97,7 @@ needs.
     "weather": "clear"
   },
   "voicePresets": ["calm-male", "tense-female", "field-radio", "drill-instructor"],
+  "theories": ["radio-check", "authentication"],
 
   "order": 1,
   "category": "starter",
@@ -108,7 +109,8 @@ needs.
 
 The last five fields (`order`, `category`, `summary`, `teaches`, `difficulty`)
 plus `map`, `base` and `variants` are the existing runtime contract. Keep them:
-the server still loads missions through `base` and `variants`.
+the server still loads missions through `base` and `variants`. `theories` is
+optional and pins shared theory entries to the mission (section 12).
 
 ### Field rules
 
@@ -121,6 +123,7 @@ the server still loads missions through `base` and `variants`.
 | `summary` | One sentence, what the player does, not what they learn. |
 | `teaches` | Two to four named procedures. These are the debrief's scoring axes. |
 | `difficulty` | `intro`, `operator` or `veteran`. |
+| `theories` | Array of theory ids. Each id must match `theories/<id>.json`. Defaults to `[]`. See section 12. |
 | `map` | `{ "lat": number, "lng": number }`. Required for map packs. |
 
 ---
@@ -590,7 +593,99 @@ change the procedure to fit the effects.
 
 ---
 
-## 12. Validation checklist
+## 12. Theory library and mission pins
+
+A **theory** is the reusable explanation behind a procedure: what it is, why it
+matters, when to use it, how it is structured, its prowords, worked use cases,
+pitfalls and related theories. A theory is authored once in `theories/<id>.json`
+and then **pinned** to as many missions as it applies to. The mission file never
+contains the explanation itself, only the ids:
+
+```json
+"theories": ["contact-report", "fire-mission", "grid-reference"]
+```
+
+- Every id must match a file at `theories/<id>.json`; the `id` inside the file is
+  the same string as the filename without `.json`.
+- The array order is author-chosen: it is the order the theories are shown to the
+  player, usually before the mission's own briefing detail.
+- Pin by what the mission actually makes the player do, not by its title. A
+  mission may pin a theory it only touches briefly, and a theory may be pinned by
+  many missions.
+- A theory is a shared asset: editing `theories/fire-mission.json` updates every
+  mission that pins `fire-mission`. To teach the same idea in another mission,
+  add its id to that mission's array; never copy the theory into the mission.
+- Unknown ids are skipped silently by the server, so a retired theory cannot take
+  a mission offline. Still remove the pin when you delete the file.
+- `theories` is optional and defaults to `[]`. A mission without pins behaves
+  exactly as before.
+
+### Theory file schema
+
+One JSON object per file, all fields required:
+
+```json
+{
+  "id": "fire-mission",
+  "title": "Fire Mission",
+  "family": "Fire Support",
+  "summary": "One sentence: the procedure and the result it produces.",
+  "whatItIs": "A paragraph explaining the procedure in plain language.",
+  "whyItMatters": "A paragraph on the consequence of doing it wrong.",
+  "whenToUse": [
+    "The situation or trigger that calls for this procedure.",
+    "Another situation where the same procedure applies."
+  ],
+  "structure": [
+    "The observer identifies themselves and requests the mission.",
+    "Fire direction reads the request back for confirmation.",
+    "The observer corrects the fall of shot, then reports the target."
+  ],
+  "prowords": ["REQUEST FIRE MISSION", "ADJUST", "OVER", "OUT"],
+  "useCases": [
+    {
+      "title": "Short name for the example",
+      "situation": "What the observer sees and why they are transmitting.",
+      "transmission": "The exact words sent on the net.",
+      "outcome": "What the receiving station does and how the exchange ends."
+    }
+  ],
+  "pitfalls": [
+    "A specific mistake and why it costs the mission."
+  ],
+  "related": ["grid-reference", "contact-report"]
+}
+```
+
+| Field | Type | Contents |
+| --- | --- | --- |
+| `id` | string | Lowercase kebab-case, identical to the filename without `.json`. Never change it after release; missions pin it. |
+| `title` | string | Player-facing name of the procedure. |
+| `family` | string | Group used to keep related procedures together, for example `Net Procedure`, `Reports` or `Fire Support`. |
+| `summary` | string | One sentence shown on the theory card. |
+| `whatItIs` | string | Plain-language definition of the procedure. |
+| `whyItMatters` | string | What goes wrong when it is skipped or done badly. |
+| `whenToUse` | array of strings | The triggers: what the player sees or hears that calls for this procedure. |
+| `structure` | array of strings | The procedure in order, one phase per entry. |
+| `prowords` | array of strings | Every proword the procedure uses, spelled exactly as it is spoken. |
+| `useCases` | array of `{ title, situation, transmission, outcome }` | Three worked examples: the situation, the exact transmission, and what happens next. |
+| `pitfalls` | array of strings | Common mistakes, each naming the cost. |
+| `related` | array of strings | Ids of other theories the player should read next. |
+
+Authoring rules:
+
+- Write the theory for the procedure, not for one mission. No mission-specific
+  callsigns, grids or weather; use generic stations or `{{placeholders}}`.
+- Give at least three use cases, and make them different shapes of the same
+  procedure (routine, urgent, correcting a mistake).
+- `prowords` is the quick-reference list. The first time a proword appears, its
+  job must be clear from `structure` or the use cases.
+- Keep `related` to ids that exist. It is a reading list, not a dependency: a
+  missing related id is skipped and the theory still renders.
+
+---
+
+## 13. Validation checklist
 
 Run before committing:
 
@@ -615,6 +710,8 @@ Run before committing:
 - [ ] `modes.master.strictFormat` is exactly
       `"CALLSIGN + PROWORD + READBACK"`.
 - [ ] `voicePresets` contains all four shared presets.
+- [ ] Every id in `theories` has a matching `theories/<id>.json`, and each theory
+      has all schema fields from section 12.
 - [ ] `base` and `variants` still build a run: every generated key is in
       `live.fields` with a supported type or in `fixed_details`.
 - [ ] No `OVER AND OUT` appears in a model reply, and `OUT` is never answered.
@@ -646,7 +743,7 @@ for (const file of fs.readdirSync("missions").filter(f => f.endsWith(".json"))) 
 
 ---
 
-## 13. Runtime support checklist
+## 14. Runtime support checklist
 
 The content schema is ahead of the current server. For a mission to render and
 run as authored, the runtime still needs to:
